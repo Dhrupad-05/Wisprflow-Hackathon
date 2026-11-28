@@ -1,5 +1,41 @@
 # Progress
 
+## Release hardening — 2026-11-28
+
+- Sensitive-by-default identity data: `account_no` is `sensitive: true`,
+  `voice_allowed: false`; sensitive fields are never parsed from speech, only a
+  `typed_by_you` marker is stored, and summaries mask them. The page mapper
+  forces account/Aadhaar/PAN/card/UPI/phone names to sensitive even when a page
+  claims otherwise.
+- Positive mock-only allow-list for fill and submit at the API, service-worker
+  and content-script layers; official domains are guide-only. A page can no
+  longer widen the extension allow-list through `OPEN_SITE`.
+- Mock-first demo policy (`DEMO_USE_MOCK` default true); live navigation requires
+  two explicit opt-ins and stays guide-only.
+- Health semantics fixed: `stt_providers`/`tts_providers` report
+  `configured`/`ready`/`loading`/`unavailable` + `last_success`; a key is not
+  readiness.
+- Locale capability registry (STT / reviewed UI / read-aloud) and `GET /v1/locales`.
+- Registry validator now checks URLs, allow-lists, mock pages, sensitivity,
+  voice permissions, prompt packs and locale coverage; the i18n key drift that
+  made it fail is fixed.
+- Wispr contract re-verified against the live docs on 2026-11-28; mocked
+  error-path suite added plus the opt-in `scripts/wispr_smoke.py`.
+- Docker Compose healthcheck, model-cache volume and keyless startup documented;
+  `.env.example` template corruption fixed.
+- Docs added: `PRD.md`, `TRD.md`, `IMPLEMENTATION_PROMPT.md`,
+  `docs/WISPR_FLOW_API_REFERENCE.md`, `docs/CODEBASE_AUDIT.md`,
+  `docs/DEPLOYMENT.md`, `docs/SECURITY.md`, `reports/release-evidence.md`.
+
+### Gate evidence
+
+See `reports/release-evidence.md` for the exact commands and results of this
+pass. Docker and the live Wispr round trip are NOT RUN on this machine.
+
+> Historical phase notes below were written before this pass. Where they
+> conflict with the current code (for example “Wispr removed” or a voice-filled
+> account number), the 2026-11-28 decisions above supersede them.
+
 ## Phase 0 — complete
 
 - Added the single-process FastAPI entrypoint, `/healthz`, and `python run.py`.

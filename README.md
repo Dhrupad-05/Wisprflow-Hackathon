@@ -28,6 +28,16 @@ python run.py
 
 Open <http://127.0.0.1:8000>. Python 3.11 or newer is required. Docker is optional; the normal run path needs only Python.
 
+## Quick start — Docker (no `.env`, no keys)
+
+```bash
+docker compose up --build
+docker compose ps        # api becomes healthy
+curl -fsS http://localhost:8000/healthz
+```
+
+The container serves the real app on port 8000 with `DEMO MODE` voice and works typed. The `whisper-cache` volume keeps the local model between restarts. See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for secrets, health checks and rollback, and [docs/SECURITY.md](docs/SECURITY.md) for the data-flow and threat model.
+
 ## Configuration
 
 Copy `.env.example` to `.env`. `.env` is server-only and is ignored by Git. Empty provider keys intentionally select demo fallbacks.
@@ -35,6 +45,8 @@ Copy `.env.example` to `.env`. `.env` is server-only and is ignored by Git. Empt
 | Variable | Purpose |
 |---|---|
 | `APP_ENV` | `demo` or deployment environment label. |
+| `DEMO_USE_MOCK` | `true` (default): local mock portals for fill/demo flows. |
+| `ALLOW_LIVE_SITES` | `false` (default). With `DEMO_USE_MOCK=false`, opens official pages guide-only; fill and submit stay mock-only. |
 | `WISPR_API_KEY` | Server-only Wispr Flow API key (primary speech engine). |
 | `WISPR_API_URL` | Wispr REST endpoint, default `https://platform-api.wisprflow.ai/api/v1/dash/api`. |
 | `WISPR_TIMEOUT_SECONDS` | Wispr request timeout, default `20`. |
@@ -53,8 +65,10 @@ Copy `.env.example` to `.env`. `.env` is server-only and is ignored by Git. Empt
 | `STT_ORDER` | Comma-separated adapter order, default `wispr_api,whisper_local,xai_stt,web_speech,text`. Empty keys, errors, timeouts, unsupported languages and empty transcripts all fall through. |
 | `GEMINI_API_KEY` | Primary server-only Gemini routing key. |
 | `GEMINI_MODEL` | Gemini routing model. |
+| `XAI_API_KEY` | Server-only xAI/Grok site-resolution key. |
 | `XAI_LLM_API_KEY` | Alternate server-only Grok-compatible routing key. |
 | `XAI_LLM_MODEL` | Alternate Grok-compatible routing model. |
+| `LLM_ORDER` | Site/dialog resolver order, default `gemini,grok,keyword`. |
 | `OPENROUTER_API_KEY` | Fallback server-only OpenRouter key. |
 | `OPENROUTER_MODEL` | Fallback OpenRouter model. |
 | `SESSION_TTL_SECONDS` | In-memory session lifetime. |
@@ -62,7 +76,7 @@ Copy `.env.example` to `.env`. `.env` is server-only and is ignored by Git. Empt
 | `ALLOWED_ORIGINS` | Documentation/configuration value for deployment origin policy; the app itself does not enable permissive CORS. |
 | `LOG_LEVEL` | Process log level. |
 
-`GET /v1/health` reports which engines are configured (`stt`, `llm`, `tts` booleans), the active `stt_order`, and whether voice is ready. The UI shows the same state as a chip plus an engine badge (Wispr / Server voice / Web Speech / Typed / Demo).
+`GET /v1/health` reports **configured vs ready** per provider: a non-empty key is only `configured`, and `ready` requires a recorded `last_success`. It also lists `tts_providers`, the active `stt_order`, `site_mode`, and `locales`. `GET /v1/locales` separates speech recognition, reviewed UI prompts and read-aloud, so an STT-only language is never labelled fully supported. The UI shows the same state as a chip plus an engine badge (Wispr / Local voice / Server voice / Web Speech / Typed / Demo).
 
 With no provider key, `/v1/stt` decodes the captured 16 kHz WAV in memory and transcribes it with `faster-whisper` (`small`, CPU, `int8`) — audio is never written to disk or logged. With a Wispr key, Wispr is tried first; whisper is the fallback. `/v1/tts` returns provider audio to the browser without exposing any key.
 
@@ -84,6 +98,19 @@ python tests/eval/run_eval.py --split test
 
 The mock portals are served by the same FastAPI process under `/mock/*`. They are not real bank or government sites. The unpacked MV3 extension is in `apps/extension`; generate its host list with `python tools/build_extension.py`.
 
+Full gate run (matches CI and the release evidence):
+
+```bash
+python -m compileall -q services packages tools scripts
+python -m ruff check .
+python tools/validate_registries.py
+python tools/build_extension.py
+pytest -q
+python tests/eval/run_eval.py --split test
+```
+
+The live Wispr check is opt-in and needs a real server-side key: `python scripts/wispr_smoke.py` (prints no key and no transcript).
+
 ## Microphone troubleshooting
 
 Open the app at `http://127.0.0.1:8000` (localhost is a secure context). Use the **Mic test** button: it records for three seconds and reports *Mic OK*, *no sound detected*, or a specific permission/device error.
@@ -104,7 +131,7 @@ Diagnostics: `curl http://127.0.0.1:8000/v1/health` (or open it in the browser).
 
 ## Three-minute demo
 
-Follow [DEMO_SCRIPT.md](DEMO_SCRIPT.md). The shortest path is: consent, type `Ami chashi amar loan lagbe`, choose `SBI`, change to `Na, taka jama dite chai`, enter the account digits and amount, confirm with `haan`, type the demo OTP directly in the portal, and say `ho gaya`.
+Follow [DEMO_SCRIPT.md](DEMO_SCRIPT.md). The shortest path is: consent, type `Ami chashi amar loan lagbe`, choose `SBI`, change to `Na, taka jama dite chai`, **type the account number directly in the demo portal** and say `ho gaya`, say `paanch hazaar` for the amount, confirm with `haan`, type the demo OTP directly in the portal, and say `ho gaya` again. Account numbers and OTPs are never dictated.
 
 ## Desktop dictation and extension
 
@@ -120,6 +147,8 @@ See [docs/voice-providers.md](docs/voice-providers.md) for the server-only key m
 
 ## Safety and limitations
 
-OTP, PIN, password, CVV, and full Aadhaar are never captured by voice, auto-filled, stored, or logged. Submission requires an explicit yes in the user’s language. `forget everything` wipes the in-memory session.
+OTP, PIN, password, CVV, full Aadhaar, card numbers and account/identity numbers are never captured by voice, auto-filled, stored, or logged. Account numbers are `sensitive` in the registry and `voice_allowed: false`; the user types them into the portal and says `ho gaya`. The extension and page scanner refuse them even when a page claims they are non-sensitive.
 
-Known limitations are listed in `reports/phase-8.md`: live xAI/Gemini calls, axe-core scanning, and throttled CDP performance verification were not run in this environment.
+Automatic fill and submit are positive-allowlisted to `localhost`/`127.0.0.1` mock portals at the API, service-worker and content-script layers. Official allow-listed domains are guide-only: Bolo can open, read, highlight and explain them, and can never write a field or press submit. Submission requires an explicit yes in the user’s language. `forget everything` wipes the in-memory session.
+
+Known limitations: the live Wispr round trip is unverified because `WISPR_API_KEY` is not set here; Docker is not installed on this machine, so the Compose gate is NOT RUN; axe-core and throttled-CDP performance scans remain unverified; real human Hindi/Bengali microphone testing was not performed. See [reports/release-evidence.md](reports/release-evidence.md) and [docs/CODEBASE_AUDIT.md](docs/CODEBASE_AUDIT.md).

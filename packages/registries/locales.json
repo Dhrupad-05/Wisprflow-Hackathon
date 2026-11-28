@@ -1,0 +1,106 @@
+[
+  {
+    "code": "en",
+    "name": "English",
+    "stt": ["en"],
+    "ui": true,
+    "tts": "browser:en-IN",
+    "notes": "Reviewed prompts and English browser voice."
+  },
+  {
+    "code": "hi",
+    "name": "हिन्दी",
+    "stt": ["hi"],
+    "ui": true,
+    "tts": "browser:hi-IN",
+    "notes": "Reviewed prompts; the read-aloud voice depends on the device."
+  },
+  {
+    "code": "bn",
+    "name": "বাংলা",
+    "stt": ["bn"],
+    "ui": true,
+    "tts": "browser:bn-IN",
+    "notes": "Reviewed prompts; the read-aloud voice depends on the device."
+  },
+  {
+    "code": "as",
+    "name": "অসমীয়া",
+    "stt": ["as"],
+    "ui": false,
+    "tts": null,
+    "notes": "Speech recognition only. No reviewed prompts or tested voice."
+  },
+  {
+    "code": "gu",
+    "name": "ગુજરાતી",
+    "stt": ["gu"],
+    "ui": false,
+    "tts": null,
+    "notes": "Speech recognition only. No reviewed prompts or tested voice."
+  },
+  {
+    "code": "kn",
+    "name": "ಕನ್ನಡ",
+    "stt": ["kn"],
+    "ui": false,
+    "tts": null,
+    "notes": "Speech recognition only. No reviewed prompts or tested voice."
+  },
+  {
+    "code": "ml",
+    "name": "മലയാളം",
+    "stt": ["ml"],
+    "ui": false,
+    "tts": null,
+    "notes": "Speech recognition only. No reviewed prompts or tested voice."
+  },
+  {
+    "code": "mr",
+    "name": "मराठी",
+    "stt": ["mr"],
+    "ui": false,
+    "tts": null,
+    "notes": "Speech recognition only. No reviewed prompts or tested voice."
+  },
+  {
+    "code": "or",
+    "name": "ଓଡ଼ିଆ",
+    "stt": ["or"],
+    "ui": false,
+    "tts": null,
+    "notes": "Speech recognition only. No reviewed prompts or tested voice."
+  },
+  {
+    "code": "pa",
+    "name": "ਪੰਜਾਬੀ",
+    "stt": ["pa"],
+    "ui": false,
+    "tts": null,
+    "notes": "Speech recognition only. No reviewed prompts or tested voice."
+  },
+  {
+    "code": "ta",
+    "name": "தமிழ்",
+    "stt": ["ta"],
+    "ui": false,
+    "tts": null,
+    "notes": "Speech recognition only. No reviewed prompts or tested voice."
+  },
+  {
+    "code": "te",
+    "name": "తెలుగు",
+    "stt": ["te"],
+    "ui": false,
+    "tts": null,
+    "notes": "Speech recognition only. No reviewed prompts or tested voice."
+  },
+  {
+    "code": "ur",
+    "name": "اردو",
+    "stt": ["ur"],
+    "ui": false,
+    "tts": null,
+    "notes": "Speech recognition only. No reviewed prompts or tested voice."
+  }
+]

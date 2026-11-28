@@ -1,6 +1,6 @@
 /* Visible-field scanner. Sends only a schema: never values. */
 globalThis.BOLO_SCAN = function boloScan(rootDocument = document) {
-  const SENSITIVE = /otp|pin|password|cvv|cvc|aadhaar|aadhar|passcode|card number|card no/i;
+  const SENSITIVE = /otp|pin|password|cvv|cvc|aadhaar|aadhar|passcode|account|\bpan\b|card number|card no|upi|phone|mobile/i;
   const fields = [];
   const visit = (doc, frame) => {
     const elements = doc.querySelectorAll("input, select, textarea");

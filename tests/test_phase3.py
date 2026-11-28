@@ -58,6 +58,7 @@ def test_registry_and_html_fields_are_consistent():
         for field in parser.fields:
             if field["data-field"] in sensitive:
                 assert field.get("data-sensitive") == "true"
+            if "otp" in field["data-field"]:
                 assert field.get("autocomplete") == "one-time-code"
 
 

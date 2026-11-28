@@ -30,7 +30,7 @@ def test_progress_is_registry_driven_across_the_journey():
         {"state": "FORM_FILLING", "service": "deposit", "field_index": 0}
     )
     assert account["step"] == 2
-    assert account["field"] == {"type": "digits", "sensitive": False, "index": 1, "total": 3}
+    assert account["field"] == {"type": "digits", "sensitive": True, "index": 1, "total": 3}
 
     otp = progress(
         {"state": "FORM_FILLING", "service": "deposit", "field_index": 2}
@@ -59,7 +59,7 @@ def test_turn_response_carries_field_and_progress_metadata():
     second = client.post("/v1/turn", json={"session_id": sid, "transcript": "SBI"}).json()
     field = second["progress"]["field"]
     assert field["type"] == "digits"
-    assert field["sensitive"] is False
+    assert field["sensitive"] is True
     assert field["index"] == 1
     assert field["total"] == 3
     assert second["field_type"] == "digits"
@@ -130,15 +130,24 @@ def test_stepper_keypad_and_choices_drive_the_flow(page, redesign_server):
     assert page.locator("#digit-pad").is_hidden()
 
     say(page, "SBI")
-    page.locator("#digit-pad").wait_for(state="visible")
+    # Field 1 is the account number: sensitive, so no keypad and never spoken.
+    page.locator("#portal-frame").wait_for(state="visible")
+    expect(page.locator("#prompt")).to_contain_text("Account number")
     expect(page.locator("#step-note")).to_contain_text("Field 1 of 3")
-    page.locator("[data-digit='4']").click()
-    page.locator("[data-digit='2']").click()
-    assert page.locator("#text").input_value() == "42"
+    assert page.locator("#digit-pad").is_hidden()
+    page.frame_locator("#portal-frame").locator("[data-field='account_no']").fill("12345678901")
+    page.locator("#sensitive-done").click()
+
+    # The amount is voice/tap friendly, so the keypad returns.
+    expect(page.locator("#prompt")).to_contain_text("Amount")
+    page.locator("#digit-pad").wait_for(state="visible")
+    page.locator("[data-digit='5']").click()
+    page.locator("[data-digit='0']").click()
+    assert page.locator("#text").input_value() == "50"
     page.locator(".digit-clear").click()
     assert page.locator("#text").input_value() == ""
 
-    page.locator("#text").fill("12345678901")
+    page.locator("#text").fill("5000")
     page.locator("#send").click()
     expect(page.locator(".choice[data-command='yes']")).to_be_visible()
     expect(page.locator(".choice[data-command='no']")).to_be_visible()

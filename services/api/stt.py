@@ -38,7 +38,26 @@ ERRORS = {
     "client_side",
     "empty",
     "engine_unavailable",
+    "rate_limited",
 }
+
+# A configured key is not proof of a working provider. Readiness is only claimed
+# after a real transcription succeeded; ``last_success`` is the epoch seconds.
+_LAST_SUCCESS: dict[str, float] = {}
+
+
+def record_success(name: str, when: float | None = None) -> None:
+    _LAST_SUCCESS[name] = when if when is not None else time.time()
+
+
+def last_success(name: str) -> float | None:
+    return _LAST_SUCCESS.get(name)
+
+
+def reset_success() -> None:
+    """Test helper: forget recorded provider successes."""
+
+    _LAST_SUCCESS.clear()
 
 DEFAULT_ORDER = "wispr_api,whisper_local,xai_stt,web_speech,text"
 MAX_AUDIO_BYTES = 25 * 1024 * 1024
@@ -84,7 +103,14 @@ class STTRequest:
 
 
 def _languages(request: STTRequest) -> list[str]:
-    return [request.language] if request.language else []
+    """The documented ``language`` array: one code forces it, several are candidates."""
+
+    value = request.language
+    if not value:
+        return []
+    if isinstance(value, (list, tuple)):
+        return [str(item).strip() for item in value if str(item).strip()]
+    return [str(value).strip()]
 
 
 def _read_wav(audio: bytes) -> tuple[int, int, array.array]:
@@ -587,8 +613,14 @@ def provider_error(status: int, detail: str = "") -> STTError:
         return STTError("unauthorized")
     if status == 413:
         return STTError("too_large")
+    if status == 429:
+        return STTError("rate_limited")
     if any(word in text for word in ("api key", "unauthorized", "authentication", "forbidden", "permission")):
         return STTError("unauthorized")
+    if any(word in text for word in ("too many requests", "rate limit", "quota")):
+        return STTError("rate_limited")
+    if any(word in text for word in ("no audio", "audio data", "invalid audio", "decode")):
+        return STTError("invalid_audio")
     if any(word in text for word in ("language", "locale", "not supported for")):
         return STTError("unsupported_language")
     if status == 422:
@@ -607,23 +639,32 @@ async def transcribe(
     chain = order if order is not None else stt_order()
     errors: list[dict] = []
     tried: list[str] = []
+    attempts: list[dict] = []
+    started = time.perf_counter()
     for name in chain:
         adapter = registry.get(name)
         if adapter is None:
             continue
         tried.append(name)
+        attempt_started = time.perf_counter()
         try:
             result = await adapter.transcribe(request)
         except STTError as exc:
             errors.append({"adapter": name, "error": exc.code})
+            attempts.append(_attempt(name, exc.code, attempt_started))
             continue
         except Exception:  # a provider bug must never break the demo
             errors.append({"adapter": name, "error": "provider_error"})
+            attempts.append(_attempt(name, "provider_error", attempt_started))
             continue
         text = str(result.get("text") or "").strip()
         if not text and not result.get("demo_mode"):
             errors.append({"adapter": name, "error": "empty"})
+            attempts.append(_attempt(name, "empty", attempt_started))
             continue
+        if text:
+            record_success(name)
+        attempts.append(_attempt(name, None, attempt_started))
         return {
             **result,
             "text": text,
@@ -631,6 +672,9 @@ async def transcribe(
             "error_code": result.get("error_code") or (None if text else "empty"),
             "errors": errors,
             "tried": tried,
+            "latency_ms": attempts[-1]["latency_ms"],
+            "total_latency_ms": _elapsed(started),
+            "attempts": attempts,
         }
     last = errors[-1]["error"] if errors else "missing_key"
     return {
@@ -639,4 +683,15 @@ async def transcribe(
         "error_code": last,
         "errors": errors,
         "tried": tried,
+        "latency_ms": None,
+        "total_latency_ms": _elapsed(started),
+        "attempts": attempts,
     }
+
+
+def _elapsed(started: float) -> int:
+    return int(round((time.perf_counter() - started) * 1000))
+
+
+def _attempt(name: str, error: str | None, started: float) -> dict:
+    return {"adapter": name, "error": error, "latency_ms": _elapsed(started)}

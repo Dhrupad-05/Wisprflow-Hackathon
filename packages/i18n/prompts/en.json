@@ -1,5 +1,8 @@
 {
   "greeting": "What do you need help with?",
+  "confirm": "Is this correct? Say yes or no.",
+  "sensitive": "Please type this yourself. Say ho gaya when finished.",
+  "end_words": ["bas", "ho gaya", "done"],
   "consent": "This demo may send your speech to the configured speech provider. OTP, PIN, password, CVV, and full Aadhaar are never captured by voice. Do you agree?",
   "agree": "I agree and continue",
   "nearby": "Is anyone near you?",

@@ -10,6 +10,21 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 PORTALS = ROOT / "packages/registries/portals"
 
+# Unknown financial or identity fields fail closed: labelled, never filled and
+# never asked by voice, even when the page does not declare them sensitive.
+FINANCIAL_IDENTITY = re.compile(
+    r"account|aadhaar|aadhar|\bpan\b|\bcard\b|passbook|upi|ifsc|"
+    r"otp|passcode|\bpin\b|password|cvv|cvc|phone|mobile",
+    re.IGNORECASE,
+)
+
+
+def _forced_sensitive(field: dict) -> bool:
+    haystack = " ".join(
+        str(field.get(key, "")) for key in ("id", "label", "type", "name")
+    )
+    return bool(FINANCIAL_IDENTITY.search(haystack))
+
 
 def _portals() -> list[dict]:
     return [
@@ -49,7 +64,7 @@ def _clean_fields(fields: list[dict]) -> list[dict]:
                 "id": str(field.get("id", ""))[:120],
                 "label": str(field.get("label", ""))[:200],
                 "type": str(field.get("type", "text"))[:40],
-                "sensitive": bool(field.get("sensitive")),
+                "sensitive": bool(field.get("sensitive")) or _forced_sensitive(field),
                 "options": [str(option)[:80] for option in (field.get("options") or [])][:20],
             }
         )
@@ -129,7 +144,9 @@ def map_page_fields(
                 "label": item.get("labels", {}).get(language, item.get("labels", {}).get("en", field["label"]))
                 if item
                 else field["label"],
-                "sensitive": bool(item.get("sensitive")) if item else field["sensitive"],
+                "sensitive": (bool(item.get("sensitive")) if item else False)
+                or field["sensitive"]
+                or _forced_sensitive(field),
                 "source": "llm" if item else "label",
             }
         )

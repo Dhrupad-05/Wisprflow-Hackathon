@@ -1,5 +1,11 @@
 # Voice pipeline migration
 
+> **Superseded on 2026-11-28.** This note described an earlier branch in which the
+> Wispr intake was removed. The current checkout contains a working
+> `WisprSttAdapter` first in `STT_ORDER`, with `whisper_local` as the keyless
+> fallback. See `DECISIONS.md` and `docs/WISPR_FLOW_API_REFERENCE.md`. The
+> historical record below is kept, not erased.
+
 ## Change
 
 The browser voice path now uses:

@@ -79,13 +79,17 @@ def test_allowed_origin_fills_non_sensitive_field_and_refuses_otp(
     page = extension_context.new_page()
     page.goto(phase6_server + "/mock/sbi/deposit")
     page.wait_for_timeout(500)
-    response = post_message(page, {"type": "FILL_FIELD", "field": "account_no", "value": "12345678901", "sensitive": False})
+    response = post_message(page, {"type": "FILL_FIELD", "field": "amount", "value": "5000", "sensitive": False})
     assert response["ok"] is True
     assert response["filled"] is True
     page.wait_for_timeout(100)
     refused = post_message(page, {"type": "FILL_FIELD", "field": "otp", "value": "123456", "sensitive": False})
     assert refused == {"source": "bolo-sahayak-extension", "ok": False, "reason": "sensitive-field-refused"}
     assert page.locator("[data-field='otp']").input_value() == ""
+    # A page claiming the account number is non-sensitive must still be refused.
+    account = post_message(page, {"type": "FILL_FIELD", "field": "account_no", "value": "12345678901", "sensitive": False})
+    assert account == {"source": "bolo-sahayak-extension", "ok": False, "reason": "sensitive-field-refused"}
+    assert page.locator("[data-field='account_no']").input_value() == ""
 
 
 def test_unlisted_origin_has_no_content_script(extension_context):

@@ -35,6 +35,7 @@ def _records() -> list[dict]:
                 "id": f"bank:{bank['id']}",
                 "kind": "bank",
                 "title": bank["name"],
+                "aliases": bank.get("aliases", []),
                 "service": None,
                 "bank": bank["id"],
                 "official_url": bank.get("official_url"),
@@ -51,6 +52,7 @@ def _records() -> list[dict]:
                 "id": f"scheme:{scheme['id']}",
                 "kind": "scheme",
                 "title": scheme["name"],
+                "aliases": scheme.get("aliases", []),
                 "service": scheme["id"],
                 "bank": None,
                 "official_url": scheme.get("official_url"),
@@ -67,6 +69,7 @@ def _records() -> list[dict]:
                 "id": f"portal:{portal['id']}",
                 "kind": "portal",
                 "title": portal.get("title", portal["id"]).replace(" (DEMO)", ""),
+                "aliases": portal.get("aliases", []),
                 "service": portal.get("service"),
                 "bank": portal.get("bank"),
                 "official_url": portal.get("official_url"),
@@ -92,12 +95,42 @@ def is_allowed(url: str, domains: list[str]) -> bool:
     return any(host == domain or host.endswith("." + domain) for domain in domains)
 
 
+def _flag(name: str, default: bool) -> bool:
+    raw = os.getenv(name)
+    if raw is None or not raw.strip():
+        return default
+    return raw.strip().lower() in {"1", "true", "yes", "on"}
+
+
+def site_mode() -> str:
+    """``mock`` is the default; ``live`` needs two explicit opt-ins.
+
+    Live mode is navigation/guide only. Filling and submitting still require a
+    local mock origin at the API, extension and content-script layers, so a
+    production page can never be automated even when live mode is enabled.
+    """
+
+    if _flag("DEMO_USE_MOCK", True):
+        return "mock"
+    return "live" if _flag("ALLOW_LIVE_SITES", False) else "mock"
+
+
 def _uses_mock() -> bool:
-    return os.getenv("DEMO_USE_MOCK", "false").strip().lower() in {"1", "true", "yes"}
+    return site_mode() == "mock"
+
+
+def is_local_mock_url(url: str | None) -> bool:
+    """A demo fill/submit target must be a same-origin path, never a URL."""
+
+    text = str(url or "")
+    return text.startswith("/") and not text.startswith("//") and "\\" not in text
 
 
 def _site(record: dict) -> dict | None:
-    mock = _uses_mock() and record.get("mock_url")
+    wants_mock = _uses_mock() and bool(record.get("mock_url"))
+    if wants_mock and not is_local_mock_url(record.get("mock_url")):
+        return None
+    mock = wants_mock
     url = record["mock_url"] if mock else record.get("official_url")
     if not url:
         return None

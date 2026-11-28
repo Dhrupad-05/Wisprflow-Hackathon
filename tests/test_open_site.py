@@ -53,9 +53,26 @@ def test_bank_service_uses_bank_registry_url():
 
 
 def test_scheme_uses_scheme_registry_url():
+    # Demo mode opens the local mock when one exists, otherwise the verified
+    # official guide page. Neither URL can be invented by a model.
+    assert sites.site_mode() == "mock"
     assert sites.resolve_site("pm_kisan")["url"] == "https://pmkisan.gov.in"
-    assert sites.resolve_site("udyam")["url"] == "https://udyamregistration.gov.in"
-    assert sites.resolve_site("widow_pension")["url"] == "https://nsap.dord.gov.in"
+    assert sites.resolve_site("udyam")["url"] == "/mock/udyam"
+    assert sites.resolve_site("udyam")["mode"] == "fill"
+    assert sites.resolve_site("widow_pension")["url"] == "/mock/pension"
+
+
+def test_live_mode_is_explicit_and_still_guide_only(monkeypatch):
+    monkeypatch.setenv("DEMO_USE_MOCK", "false")
+    monkeypatch.setenv("ALLOW_LIVE_SITES", "true")
+    site = sites.resolve_site("udyam")
+    assert site["url"] == "https://udyamregistration.gov.in"
+    assert site["mode"] == "guide"
+    # Live mode never upgrades a page to a fillable demo target.
+    assert all(
+        sites.resolve_site(service, "sbi")["mode"] != "fill"
+        for service in ("loan", "account", "msme_loan")
+    )
 
 
 def test_non_allow_listed_overrides_are_refused():
@@ -89,7 +106,11 @@ def test_llm_may_only_pick_a_registry_id_never_a_url():
 def test_unknown_site_offers_at_most_three_registry_options():
     options = sites.site_options("completely unknown portal", 3)
     assert 1 <= len(options) <= 3
-    assert all(option["url"].startswith("https://") for option in options)
+    assert all(
+        option["url"].startswith("https://")
+        or sites.is_local_mock_url(option["url"])
+        for option in options
+    )
 
 
 def test_yes_after_intent_confirmation_returns_registry_open_site_action():

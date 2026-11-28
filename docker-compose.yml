@@ -4,6 +4,28 @@ services:
       context: .
       dockerfile: services/api/Dockerfile
     ports: ["8000:8000"]
+    environment:
+      PYTHONUNBUFFERED: "1"
+      APP_ENV: demo
+      WHISPER_MODEL_DIR: /app/.cache/whisper
     env_file:
       - path: .env
         required: false
+    volumes:
+      - whisper-cache:/app/.cache/whisper
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=3).status == 200 else 1)",
+        ]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    restart: unless-stopped
+
+volumes:
+  whisper-cache:

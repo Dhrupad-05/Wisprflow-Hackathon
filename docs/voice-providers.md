@@ -60,9 +60,11 @@ XAI_FALLBACK_API_KEY=<last-resort Grok-compatible routing key>
 
 `STT_ORDER` controls the chain and every step falls through on a missing key,
 error, timeout, unsupported language, or an empty transcript. `/v1/stt` always
-answers `{text, adapter, error_code, errors, tried, server_engine_ready, whisper}`
-so the UI can show an engine badge and a plain-language reason instead of a
-silent failure.
+answers one stable shape — `{text, adapter, detected_language, error_code,
+errors, tried, attempts, latency_ms, total_latency_ms, server_engine_ready,
+whisper}` — so the UI can show an engine badge, latency and a plain-language
+reason instead of a silent failure. `attempts` records `{adapter, error,
+latency_ms}` for every engine tried; `errors` keeps the compact code list.
 
 ## What the browser does with an empty result
 
@@ -79,15 +81,31 @@ The collapsed **Voice diagnostics** panel shows the browser, secure-context flag
 selected input device, peak level, server engine states, and the last STT response
 (adapter, error code, attempted adapters, transcript length), with a copy button.
 
-`GET /v1/health` reports `stt.wispr_api` / `stt.xai_stt` as booleans and
-`stt.whisper_local` as `ready`, `loading` or `unavailable`, plus a `whisper`
-object (`model`, `requested_model`, `downgraded`, `last_latency_ms`, `installed`),
-`voice_ready` and `voice_loading`. The UI shows the same state as a chip and a
-startup banner is printed by the server.
+`GET /v1/health` reports each provider in `stt_providers` as
+`{configured, status, last_success}` where `status` is `configured`, `ready`,
+`loading` or `unavailable`. A non-empty key is only `configured`; `ready`
+requires a real successful transcription recorded in `last_success`. The same
+shape is used for `tts_providers`. The response also carries `whisper` (`model`,
+`requested_model`, `downgraded`, `last_latency_ms`, `installed`), `voice_ready`,
+`voice_loading`, `site_mode`, and `locales`.
+
+`GET /v1/locales` separates the three language matrices: speech recognition
+(`stt`), reviewed prompts/UI (`ui`) and read-aloud (`tts`). A locale is
+`fully_supported` only when all three exist; STT-only locales are not selectable
+and are never described as fully supported.
+
+Wispr contract verified against the live docs on **2026-11-28** (see
+`docs/WISPR_FLOW_API_REFERENCE.md` for the table and the three documented
+discrepancies). Live round trip: **NOT RUN** without `WISPR_API_KEY`; run
+`python scripts/wispr_smoke.py` to check it. A successful mocked call is
+covered by `tests/test_wispr_contract.py` (400/401/403/413/422/429/500,
+timeout, transport error, malformed body, empty text, missing key).
 
 - Confirmation now runs before intent routing: a token classifier (`services/api/confirmation.py`) decides yes/no/correction, so “yes, it is correct”, “haan, sahi hai” and “haan thik ache” advance, while “yes but 40,000” is a correction.
 - The in-page bubble speaks and highlights; page speech is never captured in the bank page. Mic audio is recorded in the extension side panel and sent to the same `/v1/stt` and `/v1/turn` session.
 - `OPEN_SITE` URLs come only from `banks.json`, `schemes.json`, and `portals/*.json`; the server, generated `allowlist.js`, content script, and service worker each re-check the HTTPS host.
+- Demo mode is mock-first (`DEMO_USE_MOCK` defaults to true). Live mode needs both `DEMO_USE_MOCK=false` and `ALLOW_LIVE_SITES=true`, and even then every official page resolves to `mode: "guide"`: fill and submit are refused outside localhost.
+- Sensitive fields are never parsed from speech. The SBI mock account number is `sensitive: true, voice_allowed: false`; the user types it in the portal and says `ho gaya`, and only a `typed_by_you` marker is stored.
 
 ## What is verified
 

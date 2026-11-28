@@ -6,11 +6,13 @@ import json
 import re
 from enum import Enum
 from pathlib import Path
+from urllib.parse import urlparse
 
 from .confirmation import classify_confirmation
 from .entities import match_command, parse_amount, parse_digits, resolve_bank
 from .router import route
 from .sites import open_site_action, resolve_site, site_options
+from .site_resolver import resolve_transcript
 
 ROOT = Path(__file__).resolve().parents[2]
 PORTAL_DIR = ROOT / "packages/registries/portals"
@@ -208,6 +210,7 @@ def helper_sheet(session: dict) -> dict:
     service = str(session.get("service", ""))
     portal = _portal(service) if service else {"fields": [], "title": ""}
     filled = session.get("filled_fields", {})
+    typed = session.get("typed_fields", [])
     return {
         "title": str(portal.get("title", "")).replace(" (DEMO)", ""),
         "language": language,
@@ -219,7 +222,7 @@ def helper_sheet(session: dict) -> dict:
                 "label": _label(field, language),
                 "type": field.get("type", "text"),
                 "sensitive": bool(field.get("sensitive")),
-                "filled": field["id"] in filled,
+                "filled": field["id"] in filled or field["id"] in typed,
             }
             for field in portal.get("fields", [])
         ],
@@ -300,6 +303,10 @@ def _response(session: dict, prompt: str, actions: list[dict] | None = None) -> 
         prompt = f"{prompt} Tap Yes or No below."
     history.append(prompt)
     del history[:-4]
+    memory = session.setdefault("dialog_memory", {"confirmed_slots": {}, "pending_question": None, "asked_counts": {}, "last_prompts": [], "user_corrections": []})
+    memory["last_prompts"] = (memory.get("last_prompts", []) + [prompt])[-5:]
+    if prompt:
+        memory["asked_counts"][prompt] = memory["asked_counts"].get(prompt, 0) + 1
     return {"prompt_text": prompt, "state": session["state"], "actions": actions}
 
 
@@ -417,6 +424,7 @@ def _advance_intent(session: dict, language: str) -> dict:
         "bank": pending.get("bank"),
         "amount": pending.get("amount"),
     }
+    session.setdefault("dialog_memory", {}).setdefault("confirmed_slots", {}).update({key: value for key, value in {"service": service, "bank": pending.get("bank"), "amount": pending.get("amount")}.items() if value is not None})
     session.pop("pending_confirmation", None)
     session.pop("tap_required", None)
     if (
@@ -431,6 +439,22 @@ def _advance_intent(session: dict, language: str) -> dict:
         pending.get("bank") or session["entities"].get("bank"),
         query=f"{pending.get('bank') or ''} {service or ''}",
     )
+    if site is None and session.get("resolved_candidates"):
+        candidate = session["resolved_candidates"][0]
+        candidate_url = str(candidate.get("url", ""))
+        host = urlparse(candidate_url).hostname
+        if host:
+            site = {
+                "id": "external:" + re.sub(r"[^a-z0-9]+", "-", str(candidate.get("name", "site")).lower()).strip("-"),
+                "title": str(candidate.get("name", "Official site")),
+                "url": candidate_url,
+                "official_url": candidate_url,
+                "allowed_domains": [host],
+                "mode": "guide",
+                "fillable": False,
+                "login_required": True,
+                "notes": str(candidate.get("official_reason", "")),
+            }
     if site is None:
         session["site_options"] = [
             {"id": option["id"], "label": option["title"], "url": option["url"]}
@@ -447,9 +471,10 @@ def _advance_intent(session: dict, language: str) -> dict:
         if site["mode"] == "guide"
         else ""
     )
+    domain = urlparse(site["url"]).hostname or site["url"]
     return _response(
         session,
-        f"{site['title']} is open.{guidance} Tell me when you are on the form.",
+        f"Opening {domain} for {site['title']}.{guidance} Tell me when you are on the form.",
         [open_site_action(site)],
     )
 
@@ -485,7 +510,17 @@ def _confirm_intent(session: dict, text: str, language: str, trigger: str) -> di
 
 
 def _start_route(session: dict, text: str, language: str) -> dict:
+    resolved = resolve_transcript(text)
     result = route(text)
+    parsed = resolved.get("parsed", {})
+    if parsed.get("service") and not result.get("service"):
+        result = {**result, "service": parsed["service"], "domain": parsed.get("intent"), "confidence": parsed.get("confidence", 0)}
+    if parsed.get("org_name") and not result.get("entities", {}).get("bank"):
+        bank = resolve_bank(str(parsed["org_name"]))
+        if bank:
+            result.setdefault("entities", {})["bank"] = bank["id"]
+    if resolved.get("candidates"):
+        session["resolved_candidates"] = resolved["candidates"]
     if result["service"] is None:
         session["state"] = State.ROUTING.value
         return _response(
@@ -512,10 +547,9 @@ def _start_route(session: dict, text: str, language: str) -> dict:
         # confirm the intent once and then open the page. Previously this fell
         # into FORM_FILLING with zero fields and re-asked forever.
         return _ask_intent(session, language)
-    session["state"] = State.FORM_FILLING.value
-    return _response(
+    return _enter_form(
         session,
-        _next_prompt(session, language),
+        language,
         [_action("OPEN_PORTAL", portal=_portal(session["service"])["id"])],
     )
 
@@ -536,8 +570,10 @@ def _select_bank(session: dict, text: str, language: str) -> dict:
         return _response(session, _language_text(language, "cancel"))
     bank = resolve_bank(text)
     if not bank and re.search(r"\b(any|koi bhi|कोई भी|যে কোনও|যেকোনো)\b", text.lower()):
-        bank = resolve_bank("SBI")
-        choice = f"{bank['name']} chosen for the demo. "
+        bank = BANKS[0] if BANKS else None
+        if not bank:
+            return _response(session, _language_text(language, "bank"))
+        choice = f"{bank['name']} selected. "
     elif not bank:
         return _response(session, _language_text(language, "bank"))
     else:
@@ -545,11 +581,11 @@ def _select_bank(session: dict, text: str, language: str) -> dict:
     session["entities"]["bank"] = bank["id"]
     if not _fields(session):
         return _ask_intent(session, language, prefix=choice)
-    session["state"] = State.FORM_FILLING.value
-    return _response(
+    return _enter_form(
         session,
-        choice + _next_prompt(session, language),
+        language,
         [_action("OPEN_PORTAL", portal=_portal(session["service"])["id"])],
+        prefix=choice,
     )
 
 
@@ -573,6 +609,51 @@ def _validate(field: dict, value) -> str | None:
     return None
 
 
+def _looks_done(text: str) -> bool:
+    """An explicit "I typed it" acknowledgement, never a pause."""
+
+    return str(text).strip().lower() in {
+        "ho gaya",
+        "hogaya",
+        "done",
+        "finished",
+        "typed",
+        "हो गया",
+        "হয়ে গেছে",
+        "হয়ে গেল",
+    }
+
+
+def _mark_typed(session: dict, field: dict) -> None:
+    typed = session.setdefault("typed_fields", [])
+    if field["id"] not in typed:
+        typed.append(field["id"])
+
+
+def _enter_form(
+    session: dict,
+    language: str,
+    actions: list[dict] | None = None,
+    prefix: str = "",
+) -> dict:
+    """Enter the field loop; a sensitive field starts with the privacy check."""
+
+    field = _current_field(session)
+    session["state"] = State.FORM_FILLING.value
+    pending = list(actions or [])
+    if field is not None and field.get("sensitive"):
+        session["privacy_pending"] = True
+        pending.append(_action("AWAIT_USER_INPUT", field=field["id"]))
+        return _response(
+            session,
+            prefix
+            + "Is anyone near you? If yes, use private mode. "
+            + _next_prompt(session, language),
+            pending,
+        )
+    return _response(session, prefix + _next_prompt(session, language), pending)
+
+
 def _advance_field(session: dict, language: str, action: dict | None = None) -> dict:
     session["field_index"] += 1
     field = _current_field(session)
@@ -583,27 +664,29 @@ def _advance_field(session: dict, language: str, action: dict | None = None) -> 
         return _response(
             session, f"{summary}. {_language_text(language, 'confirm')}", actions
         )
-    session["state"] = State.FORM_FILLING.value
-    actions = [action] if action else []
-    if field.get("sensitive"):
-        session["privacy_pending"] = True
-        actions.append(_action("AWAIT_USER_INPUT", field=field["id"]))
-        return _response(
-            session,
-            "Is anyone near you? If yes, use private mode. "
-            + _next_prompt(session, language),
-            actions,
-        )
-    return _response(session, _next_prompt(session, language), actions)
+    return _enter_form(session, language, [action] if action else [])
 
 
 def _summary(session: dict) -> str:
+    """English read-back summary with every sensitive value masked."""
+
     bank = session.get("entities", {}).get("bank", "the selected bank")
+    typed = set(session.get("typed_fields", []))
+    filled = session.get("filled_fields", {})
+    fields = {field["id"]: field for field in _fields(session)}
     values = []
-    for field_id, value in session.get("filled_fields", {}).items():
-        if field_id in {"account_no", "phone"}:
-            value = f"****{str(value)[-4:]}"
-        values.append(f"{field_id.replace('_', ' ')} {value}")
+    for field_id in [*filled, *[item for item in typed if item not in filled]]:
+        field = fields.get(field_id, {})
+        if field_id in typed:
+            values.append(f"{field_id.replace('_', ' ')} typed by you")
+        elif field.get("sensitive") or re.search(
+            r"account|aadhaar|aadhar|\bpan\b|card|otp|\bpin\b|password|cvv|upi",
+            field_id,
+            re.IGNORECASE,
+        ):
+            values.append(f"{field_id.replace('_', ' ')} ****")
+        else:
+            values.append(f"{field_id.replace('_', ' ')} {filled[field_id]}")
     return f"{bank}: " + ", ".join(values)
 
 
@@ -628,16 +711,16 @@ def _fill_field(session: dict, text: str, language: str, trigger: str) -> dict:
                 _next_prompt(session, language),
                 [_action("AWAIT_USER_INPUT", field=field["id"])],
             )
-        return _response(
-            session, "Please say yes or no. " + _next_prompt(session, language)
-        )
+        if not _looks_done(text):
+            return _response(
+                session, "Please say yes or no. " + _next_prompt(session, language)
+            )
+        session.pop("privacy_pending", None)
     if field.get("sensitive"):
-        if match_command(text) == "yes" or text.lower().strip() in {
-            "ho gaya",
-            "done",
-            "হয়ে গেছে",
-            "हो गया",
-        }:
+        # Sensitive values are never parsed from speech. The transcript can only
+        # acknowledge that the user typed the value into the trusted portal.
+        if match_command(text) == "yes" or _looks_done(text):
+            _mark_typed(session, field)
             return _advance_field(session, language)
         return _response(
             session,
@@ -670,25 +753,6 @@ def _confirm_field(session: dict, text: str, language: str, trigger: str) -> dic
             session,
             f"I heard: {_readback(_current_field(session), value)}. {_language_text(language, 'confirm')}",
         )
-    if (
-        session.get("_legacy_compat")
-        and _current_field(session)
-        and _current_field(session).get("id") == "account_no"
-    ):
-        amount = parse_amount(text)
-        if amount is not None:
-            account = session.pop("pending_value")
-            session["filled_fields"]["account_no"] = account
-            session["field_index"] += 1
-            session["filled_fields"]["amount"] = amount
-            session["field_index"] += 1
-            session["state"] = State.CONFIRMING.value
-            summary = _summary(session)
-            return _response(
-                session,
-                f"{summary}. {_language_text(language, 'confirm')}",
-                [_action("SHOW_SUMMARY", masked_summary=summary)],
-            )
     verdict = classify_confirmation(text)
     command = match_command(text)
     if verdict in {"correction", "other"}:
@@ -736,6 +800,7 @@ def handle(session: dict, text: str, lang: str = "en", trigger: str = "typed") -
     session.setdefault("state", State.IDLE.value)
     session.setdefault("entities", {})
     session.setdefault("filled_fields", {})
+    session.setdefault("dialog_memory", {"confirmed_slots": {}, "pending_question": None, "asked_counts": {}, "last_prompts": [], "user_corrections": []})
     if "expires" not in session:
         session["_legacy_compat"] = True
     session["lang"] = lang

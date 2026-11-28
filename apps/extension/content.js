@@ -1,4 +1,4 @@
-const SENSITIVE_PATTERN = /otp|pin|password|cvv|cvc|aadhaar|aadhar|passcode/i;
+const SENSITIVE_PATTERN = /otp|pin|password|cvv|cvc|aadhaar|aadhar|passcode|account|\bpan\b|card number|card no|upi|phone|mobile/i;
 const hostAllowed = (url) => {
   try {
     const host = new URL(url).hostname;
@@ -8,6 +8,9 @@ const hostAllowed = (url) => {
   }
 };
 const allowed = () => hostAllowed(location.href);
+// Filling is a demo-only capability: a positive localhost allow-list, never an
+// official bank/government domain, even when that domain is allow-listed.
+const mockOrigin = () => /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && /^https?:$/.test(location.protocol);
 const labelText = (field) => [...document.querySelectorAll(`label[for="${CSS.escape(field.id)}"]`)].map((label) => label.textContent).join(" ");
 const isSensitive = (field, registrySensitive = false) => {
   if (!field || registrySensitive) return true;
@@ -31,6 +34,7 @@ const fillNative = (field, value) => {
 };
 const handle = (message, source = "runtime") => {
   if (!allowed()) return { ok: false, reason: "origin-not-allow-listed" };
+  if (message.type === "FILL_FIELD" && !mockOrigin()) return { ok: false, reason: "fill-not-mock-origin" };
   const field = findField(message.field);
   if (!field) return { ok: false, reason: "field-not-found" };
   if (isSensitive(field, message.sensitive === true)) return { ok: false, reason: "sensitive-field-refused" };
@@ -40,8 +44,10 @@ const handle = (message, source = "runtime") => {
 };
 
 function requestOpenSite(message) {
-  if (!hostAllowed(message.url)) return Promise.resolve({ ok: false, reason: "origin-not-allow-listed" });
-  return chrome.runtime.sendMessage({ type: "OPEN_SITE", url: message.url, portal_id: message.portal_id, mode: message.mode }).catch(() => ({ ok: false, reason: "extension-unavailable" }));
+  let url;
+  try { url = new URL(message.url, location.href).href; } catch { return Promise.resolve({ ok: false, reason: "invalid-url" }); }
+  if (!hostAllowed(url) && !mockOrigin()) return Promise.resolve({ ok: false, reason: "origin-not-allow-listed" });
+  return chrome.runtime.sendMessage({ type: "OPEN_SITE", url, portal_id: message.portal_id, mode: message.mode }).catch(() => ({ ok: false, reason: "extension-unavailable" }));
 }
 
 /* ---------------- Floating bubble (Shadow DOM) ---------------- */
@@ -93,6 +99,23 @@ function speakBubble() {
   }
 }
 
+function readAloudSource() {
+  const selection = String(window.getSelection?.() || "").trim();
+  if (selection) return selection;
+  const active = document.activeElement;
+  if (active && /^(INPUT|TEXTAREA)$/.test(active.tagName) && !isSensitive(active)) return active.value || active.getAttribute("aria-label") || "";
+  const main = document.querySelector("main, article, [role='main']");
+  return (main || document.body)?.innerText?.trim() || "";
+}
+function readAloud(text = readAloudSource()) {
+  if (!text) return { ok: false, reason: "no-readable-text" };
+  const chunks = text.split(/(?<=[.!?।॥])\s+/).flatMap((sentence) => { const parts = []; for (let i = 0; i < sentence.length; i += 240) parts.push(sentence.slice(i, i + 240)); return parts; }).filter((chunk) => !(/\b(otp|pin|password|cvv|aadhaar|account number)\b/i.test(chunk) || /\d{8,}/.test(chunk)));
+  window.speechSynthesis.cancel();
+  chunks.forEach((chunk) => { const u = new SpeechSynthesisUtterance(chunk); u.lang = /[\u0900-\u097F]/.test(chunk) ? "hi-IN" : /[\u0980-\u09FF]/.test(chunk) ? "bn-IN" : "en-IN"; window.speechSynthesis.speak(u); });
+  bubbleState.status = "speaking"; renderBubble();
+  return { ok: Boolean(chunks.length), chunks: chunks.length };
+}
+
 function sendBolo(type, extra = {}) {
   chrome.runtime.sendMessage({ type, ...extra }).catch(() => {
     bubbleState.status = "error";
@@ -142,6 +165,7 @@ function mountBubble() {
           <button id="no">No</button>
           <button id="repeat">Repeat</button>
           <button id="stop">Stop</button>
+          <button id="read-aloud">Read aloud</button>
         </div>
         <div class="row">
           <select id="lang" aria-label="Language"><option value="en">English</option><option value="hi">हिन्दी</option><option value="bn">বাংলা</option></select>
@@ -168,6 +192,7 @@ function mountBubble() {
     renderBubble();
     sendBolo("BOLO_STOP");
   });
+  q("read-aloud").addEventListener("click", () => readAloud());
   q("lang").addEventListener("change", (event) => sendBolo("BOLO_LANG", { lang: event.target.value }));
   const submitTyped = () => {
     const value = q("typed").value.trim();
@@ -232,8 +257,13 @@ window.addEventListener("message", (event) => {
     chrome.runtime.sendMessage({ type: "BOLO_SESSION", session_id: event.data.session_id, base: apiBase() }).catch(() => {});
     return;
   }
+  if (event.data.type === "READ_ALOUD") { window.postMessage({ source: "bolo-sahayak-extension", type: "READ_ALOUD_RESULT", ...readAloud(event.data.text) }, location.origin); return; }
   const field = findField(event.data.field);
-  const guard = !allowed() ? { ok: false, reason: "origin-not-allow-listed" } : !field ? { ok: false, reason: "field-not-found" } : isSensitive(field, event.data.sensitive === true) ? { ok: false, reason: "sensitive-field-refused" } : null;
+  const guard = !allowed() ? { ok: false, reason: "origin-not-allow-listed" }
+    : event.data.type === "FILL_FIELD" && !mockOrigin() ? { ok: false, reason: "fill-not-mock-origin" }
+    : !field ? { ok: false, reason: "field-not-found" }
+    : isSensitive(field, event.data.sensitive === true) ? { ok: false, reason: "sensitive-field-refused" }
+    : null;
   if (guard) { window.postMessage({ source: "bolo-sahayak-extension", ...guard }, location.origin); return; }
   if (event.data.type === "FILL_FIELD") { chrome.runtime.sendMessage({ type: "MAIN_FILL", field: event.data.field, value: event.data.value }).then((result) => window.postMessage({ source: "bolo-sahayak-extension", ...result }, location.origin)); return; }
   window.postMessage({ source: "bolo-sahayak-extension", ...handle(event.data, "window") }, location.origin);
@@ -256,6 +286,7 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
     return true;
   }
   if (message.type === "SUBMIT") {
+    if (!mockOrigin()) { sendResponse({ ok: false, reason: "submit-not-mock-origin" }); return true; }
     const button = document.querySelector("form[data-step='otp'] button, form[data-step='review'] button");
     if (button) button.click();
     sendResponse({ ok: Boolean(button) });
