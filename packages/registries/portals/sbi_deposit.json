@@ -22,7 +22,9 @@
       "id": "account_no",
       "type": "digits",
       "len": 11,
-      "sensitive": false,
+      "sensitive": true,
+      "voice_allowed": false,
+      "sensitive_reason": "Account numbers are identity data: typed into the portal, never captured by voice.",
       "labels": {
         "en": "Account number",
         "hi": "खाता नंबर",
@@ -45,6 +47,7 @@
       "type": "digits",
       "len": 6,
       "sensitive": true,
+      "voice_allowed": false,
       "labels": {
         "en": "OTP",
         "hi": "ओटीपी",

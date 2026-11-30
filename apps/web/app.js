@@ -283,7 +283,10 @@ function renderDigitPad(field, mode = "FORM_FILLING") {
   const pad = $("digit-pad");
   if (!pad) return;
   const show = Boolean(
-    mode === "FORM_FILLING" && field && field.type === "digits" && !field.sensitive
+    mode === "FORM_FILLING" &&
+      field &&
+      (field.type === "digits" || field.type === "amount") &&
+      !field.sensitive
   );
   pad.hidden = !show;
   if (!show) return;
@@ -435,9 +438,10 @@ async function loadHealth() {
         chip.textContent = state.copy.demo_hint || fallback.demo_hint;
       }
     }
-    if (health.stt && health.stt.wispr_api === true) setEngine("wispr");
-    else if (health.stt && health.stt.whisper_local === "ready") setEngine("whisper");
-    else if (engineReady(health)) setEngine("xai");
+    const readyEngines = readyEngineNames(health);
+    if (readyEngines.includes("wispr_api")) setEngine("wispr");
+    else if (readyEngines.includes("whisper_local")) setEngine("whisper");
+    else if (readyEngines.includes("xai_stt")) setEngine("xai");
     else setEngine("demo");
     updateDiagnostics();
     // Keep polling while the local model warms up so the chip leaves

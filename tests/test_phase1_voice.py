@@ -190,11 +190,17 @@ def test_health_reports_engine_booleans(monkeypatch):
     body = TestClient(app).get("/v1/health").json()
     assert body["stt"]["wispr_api"] is False
     assert body["stt"]["xai_stt"] is True
-    assert body["voice_ready"] is True
-    assert body["demo_mode"] is False
+    # A non-empty key is "configured", not "ready": readiness needs a real
+    # successful transcription, and /v1/health must say so.
+    assert body["stt_providers"]["xai_stt"]["status"] == "configured"
+    assert body["stt_providers"]["xai_stt"]["last_success"] is None
+    assert body["voice_ready"] is False
+    assert body["demo_mode"] is True
     assert "text" in body["stt_order"]
     assert set(body["llm"]) == {"gemini", "xai", "openrouter", "fallback"}
     assert set(body["tts"]) == {"xai_tts"}
+    assert body["locales"]["ui"] == ["en", "hi", "bn"]
+    assert "ta" in body["locales"]["stt"]
 
 
 def test_capture_path_has_no_fixed_stop_timer_or_permission_race():

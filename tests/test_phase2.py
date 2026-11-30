@@ -27,11 +27,16 @@ def confirm_deposit(session_id):
     turn(session_id, "Ami chashi amar loan lagbe")
     turn(session_id, "SBI")
     turn(session_id, "Na, taka jama dite chai")
-    account = turn(session_id, "one two three four five six seven eight nine zero one")
-    assert account["state"] == "CONFIRMING_FIELD"
+    # The account number is identity data: typed into the portal, never spoken.
+    assert turn(session_id, "no")["state"] == "FORM_FILLING"
+    refused = turn(session_id, "one two three four five six seven eight nine zero one")
+    assert refused["state"] == "FORM_FILLING"
+    assert sessions[session_id]["filled_fields"] == {}
+    assert sessions[session_id].get("typed_fields", []) == []
+    turn(session_id, "ho gaya")
+    amount = turn(session_id, "paanch hazaar")
+    assert amount["state"] == "CONFIRMING_FIELD"
     assert turn(session_id, "pause", "pause")["state"] == "CONFIRMING_FIELD"
-    turn(session_id, "haan")
-    turn(session_id, "paanch hazaar")
     turn(session_id, "haan")
 
 
@@ -46,7 +51,8 @@ def test_e1_farmer_changes_mind_and_submits_only_after_yes():
     confirm_deposit(session_id)
     summary = finish_sensitive(session_id)
     assert summary["state"] == "CONFIRMING"
-    assert "account no ****8901" in summary["prompt_text"]
+    assert "account no typed by you" in summary["prompt_text"]
+    assert "12345678901" not in summary["prompt_text"]
     assert turn(session_id, "pause", "pause")["state"] == "CONFIRMING"
     assert turn(session_id, "haan")["state"] == "SUBMITTED"
 
@@ -110,14 +116,17 @@ def test_e6_cancel_and_forget_everything():
     assert sessions[session_id]["filled_fields"] == {}
 
 
-def test_e7_digit_correction_does_not_advance():
+def test_e7_amount_correction_does_not_advance():
     session_id = start()
     turn(session_id, "deposit")
     turn(session_id, "SBI")
-    turn(session_id, "one two three four five six seven eight nine zero one")
+    turn(session_id, "no")
+    turn(session_id, "ho gaya")
+    heard = turn(session_id, "paanch hazaar")
+    assert heard["state"] == "CONFIRMING_FIELD"
     correction = turn(session_id, "nahi")
     assert correction["state"] == "FORM_FILLING"
-    assert "account" in correction["prompt_text"].lower()
+    assert "amount" in correction["prompt_text"].lower()
     assert sessions[session_id]["filled_fields"] == {}
 
 
@@ -133,8 +142,8 @@ def test_pause_cannot_submit_or_advance_sensitive_field():
     session_id = start()
     turn(session_id, "deposit")
     turn(session_id, "SBI")
-    turn(session_id, "one two three four five six seven eight nine zero one")
-    turn(session_id, "haan")
+    turn(session_id, "no")
+    turn(session_id, "ho gaya")
     turn(session_id, "paanch hazaar")
     response = turn(session_id, "haan")
     assert response["state"] == "FORM_FILLING"
@@ -147,11 +156,13 @@ def test_sensitive_value_is_not_in_session_or_log():
     session_id = start()
     turn(session_id, "deposit")
     turn(session_id, "SBI")
-    turn(session_id, "one two three four five six seven eight nine zero one")
-    turn(session_id, "haan")
+    turn(session_id, "no")
+    turn(session_id, "ho gaya")
     turn(session_id, "paanch hazaar")
     turn(session_id, "haan")
     turn(session_id, "no")
-    turn(session_id, "123456")
+    refused = turn(session_id, "123456")
+    assert refused["state"] == "FORM_FILLING"
     assert "otp" not in sessions[session_id]
+    assert "account_no" not in sessions[session_id]["filled_fields"]
     assert "123456" not in str(client.get(f"/v1/session/{session_id}/log").json())

@@ -13,16 +13,20 @@ from dotenv import load_dotenv
 
 from .dialog import choices, handle, helper_sheet, input_hint, pending_readback, progress
 from .entities import detect_language
+from .locales import capabilities as locale_capabilities, reviewed_locale
 from .stt import (
     STTError,
     STTRequest,
+    last_success,
     preload_whisper,
+    record_success,
     stt_order,
     transcribe,
     whisper_health,
 )
 from .tts import TTSError, synthesize
 from .security import SecurityMiddleware, masked_log_text
+from .sites import site_mode
 
 ROOT = Path(__file__).resolve().parents[2]
 load_dotenv(ROOT / ".env")
@@ -31,21 +35,50 @@ PORTALS = ROOT / "packages/registries/portals"
 MOCK_PORTALS = ROOT / "apps/mock-portals"
 
 
+def _provider_state(name: str, configured: bool) -> dict:
+    """A key is only ``configured``; ``ready`` needs a recorded success."""
+
+    success = last_success(name)
+    if not configured:
+        status = "unavailable"
+    elif success:
+        status = "ready"
+    else:
+        status = "configured"
+    return {"configured": configured, "status": status, "last_success": success}
+
+
 def provider_status() -> dict:
     whisper = whisper_health()
-    stt = {
-        "wispr_api": bool(os.getenv("WISPR_API_KEY")),
-        "whisper_local": whisper["status"],
-        "xai_stt": bool(os.getenv("XAI_STT_API_KEY")),
-    }
     order = stt_order()
+    providers = {
+        "wispr_api": _provider_state("wispr_api", bool(os.getenv("WISPR_API_KEY"))),
+        "xai_stt": _provider_state("xai_stt", bool(os.getenv("XAI_STT_API_KEY"))),
+        "whisper_local": {
+            "configured": bool(whisper.get("installed")),
+            "status": whisper["status"],
+            "last_success": last_success("whisper_local"),
+        },
+        "web_speech": {
+            "configured": "web_speech" in order,
+            "status": "browser" if "web_speech" in order else "unavailable",
+            "last_success": None,
+        },
+        "text": {"configured": True, "status": "ready", "last_success": None},
+    }
+    stt = {
+        "wispr_api": providers["wispr_api"]["configured"],
+        "whisper_local": whisper["status"],
+        "xai_stt": providers["xai_stt"]["configured"],
+    }
     ready = [
         name
-        for name in order
-        if stt.get(name) is True or stt.get(name) == "ready"
+        for name in ("wispr_api", "whisper_local", "xai_stt")
+        if providers[name]["status"] == "ready" and name in order
     ]
-    loading = whisper["status"] == "loading" and "whisper_local" in order
-    voice_ready = bool(ready) or loading
+    loading = providers["whisper_local"]["status"] == "loading" and "whisper_local" in order
+    voice_ready = bool(ready)
+    tts = _provider_state("xai_tts", bool(os.getenv("XAI_TTS_API_KEY")))
     return {
         "status": "ok",
         "demo_mode": not voice_ready,
@@ -53,6 +86,7 @@ def provider_status() -> dict:
         "voice_loading": loading,
         "stt": stt,
         "stt_ready": ready,
+        "stt_providers": providers,
         "whisper": whisper,
         "stt_order": order,
         "llm": {
@@ -61,8 +95,11 @@ def provider_status() -> dict:
             "openrouter": bool(os.getenv("OPENROUTER_API_KEY")),
             "fallback": bool(os.getenv("XAI_FALLBACK_API_KEY")),
         },
-        "tts": {"xai_tts": bool(os.getenv("XAI_TTS_API_KEY"))},
+        "tts": {"xai_tts": tts["configured"]},
+        "tts_providers": {"xai_tts": tts, "browser": {"configured": True, "status": "browser"}},
         "browser_voice": "web_speech" in order,
+        "locales": locale_capabilities(),
+        "site_mode": site_mode(),
     }
 
 
@@ -114,9 +151,16 @@ def healthz():
 
 @app.get("/v1/health")
 def health():
-    """Which server-side voice, LLM, and TTS engines are configured."""
+    """Provider readiness and per-locale capability, never key values."""
 
     return provider_status()
+
+
+@app.get("/v1/locales")
+def locales():
+    """STT, reviewed-prompt and read-aloud coverage as three separate lists."""
+
+    return locale_capabilities()
 
 
 def clean():
@@ -178,7 +222,7 @@ def css():
 
 @app.get("/i18n/{language}.json")
 def prompts(language: str):
-    if language not in {"en", "hi", "bn"}:
+    if not reviewed_locale(language):
         raise HTTPException(404, "Language not found")
     return FileResponse(ROOT / "packages/i18n/prompts" / f"{language}.json")
 
@@ -376,12 +420,17 @@ async def stt(body: dict):
             "whisper": status["whisper"],
         }
     except STTError as exc:
+        # Same stable shape as a provider response, including latency fields.
         return {
             "text": "",
+            "detected_language": None,
             "adapter": "none",
             "error_code": exc.code,
             "errors": [{"adapter": "request", "error": exc.code}],
             "tried": [],
+            "attempts": [{"adapter": "request", "error": exc.code, "latency_ms": 0}],
+            "latency_ms": None,
+            "total_latency_ms": 0,
             "server_engine_ready": status["voice_ready"],
             "whisper": status["whisper"],
         }
@@ -395,4 +444,5 @@ async def tts(body: dict):
         )
     except TTSError as exc:
         raise HTTPException(503, str(exc)) from exc
+    record_success("xai_tts")
     return Response(content=audio, media_type=content_type)

@@ -8,8 +8,13 @@ def test_deposit_confirmation_gate_and_reroute():
     handle(s, "Na, taka jama dite chai")
     assert s["service"] == "deposit"
     handle(s, "SBI")
-    handle(s, "one two three four five six seven eight nine zero one")
+    # Account number: typed by the user, never captured from speech.
+    handle(s, "ho gaya")
     handle(s, "paanch hazaar")
+    assert s["state"] == "CONFIRMING_FIELD"
+    handle(s, "haan")
+    handle(s, "no")
+    handle(s, "ho gaya")
     assert s["state"] == "CONFIRMING"
     assert handle(s, "pause")["state"] == "CONFIRMING"
     assert handle(s, "haan")["state"] == "SUBMITTED"

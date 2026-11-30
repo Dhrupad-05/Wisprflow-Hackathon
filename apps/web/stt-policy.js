@@ -8,17 +8,27 @@
 
 const CLOUD_MARKERS = new Set(["web_speech", "text"]);
 
+/**
+ * A configured key is not a working engine. When the server sends
+ * `stt_providers`, only status "ready" (a real success) counts; the legacy
+ * boolean shape is still accepted for older payloads.
+ */
+function statusOf(health, name, value) {
+  const providers = (health && health.stt_providers) || null;
+  if (providers && providers[name] && typeof providers[name].status === "string") {
+    return providers[name].status;
+  }
+  return value === true ? "ready" : value;
+}
+
 export function engineReady(health) {
-  const stt = (health && health.stt) || {};
-  return Object.entries(stt).some(
-    ([name, value]) => !CLOUD_MARKERS.has(name) && (value === true || value === "ready")
-  );
+  return readyEngineNames(health).length > 0;
 }
 
 export function readyEngineNames(health) {
   const stt = (health && health.stt) || {};
   return Object.entries(stt)
-    .filter(([name, value]) => !CLOUD_MARKERS.has(name) && (value === true || value === "ready"))
+    .filter(([name, value]) => !CLOUD_MARKERS.has(name) && statusOf(health, name, value) === "ready")
     .map(([name]) => name);
 }
 

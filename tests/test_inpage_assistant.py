@@ -65,8 +65,9 @@ def drive_to_amount(session_id):
 
     turn("deposit")
     turn("SBI")
-    turn("one two three four five six seven eight nine zero one")
-    assert turn("haan")["state"] == "FORM_FILLING"
+    turn("no")
+    # The account number is typed by the user; "ho gaya" acknowledges it.
+    assert turn("ho gaya")["state"] == "FORM_FILLING"
 
 
 def test_scan_reports_labels_types_and_sensitive_without_values(extension_context, bubble_server):

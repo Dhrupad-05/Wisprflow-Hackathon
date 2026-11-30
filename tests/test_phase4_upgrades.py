@@ -54,37 +54,41 @@ def test_choices_only_exist_while_narrowing():
     assert choices({"state": "SUBMITTED"}) == []
 
 
-def test_dictating_a_corrected_number_replaces_the_pending_value():
+def test_dictating_a_corrected_amount_replaces_the_pending_value():
     sid = start()["session_id"]
     turn(sid, "deposit")
     turn(sid, "SBI")
-    first = turn(sid, "one two three four five six seven eight nine zero one")
+    turn(sid, "no")
+    turn(sid, "ho gaya")
+    first = turn(sid, "paanch hazaar")
     assert first["state"] == "CONFIRMING_FIELD"
-    assert first["readback"] == "1 2 3 4 5 6 7 8 9 0 1"
+    assert first["readback"] == "₹5,000"
 
-    fixed = turn(sid, "four five six seven eight nine zero one two three four")
+    fixed = turn(sid, "सात हज़ार")
     assert fixed["state"] == "CONFIRMING_FIELD"
-    assert fixed["readback"] == "4 5 6 7 8 9 0 1 2 3 4"
+    assert fixed["readback"] == "₹7,000"
     assert fixed["prompt_text"].startswith("I heard")
     assert sessions[sid]["filled_fields"] == {}
 
     accepted = turn(sid, "haan")
     assert accepted["state"] == "FORM_FILLING"
-    assert sessions[sid]["filled_fields"]["account_no"] == "45678901234"
+    assert sessions[sid]["filled_fields"]["amount"] == 7000
     assert accepted["readback"] is None
+    # The account number was typed by the user, so only a marker is stored.
+    assert sessions[sid]["typed_fields"] == ["account_no"]
 
 
-def test_no_still_rejects_the_heard_number_and_amount_correction_parses():
+def test_no_still_rejects_the_heard_amount_and_a_new_value_parses():
     sid = start()["session_id"]
     turn(sid, "deposit")
     turn(sid, "SBI")
-    turn(sid, "one two three four five six seven eight nine zero one")
+    turn(sid, "no")
+    turn(sid, "ho gaya")
+    turn(sid, "paanch hazaar")
     rejected = turn(sid, "nahi")
     assert rejected["state"] == "FORM_FILLING"
     assert sessions[sid]["filled_fields"] == {}
 
-    turn(sid, "one two three four five six seven eight nine zero one")
-    turn(sid, "haan")
     amount = turn(sid, "paanch hazaar")
     assert amount["readback"] == "₹5,000"
     corrected = turn(sid, "सात हज़ार")
@@ -96,8 +100,12 @@ def test_helper_sheet_lists_localized_labels_and_never_values():
     sid = start("hi")["session_id"]
     turn(sid, "जमा")
     turn(sid, "SBI")
-    turn(sid, "one two three four five six seven eight nine zero one")
+    turn(sid, "नहीं")
+    turn(sid, "हो गया")
+    turn(sid, "paanch hazaar")
     turn(sid, "haan")
+    turn(sid, "नहीं")
+    turn(sid, "हो गया")
 
     response = client.get(f"/v1/session/{sid}/helper")
     assert response.status_code == 200
@@ -105,7 +113,7 @@ def test_helper_sheet_lists_localized_labels_and_never_values():
     assert [step["label"] for step in sheet["steps"]] == ["खाता नंबर", "राशि", "ओटीपी"]
     assert sheet["steps"][0]["filled"] is True
     assert sheet["steps"][2]["sensitive"] is True
-    assert sheet["step"] == 2
+    assert sheet["step"] == 3
     text = json.dumps(sheet, ensure_ascii=False)
     assert "12345678901" not in text
     assert "1 2 3 4 5" not in text
@@ -195,15 +203,22 @@ def test_bank_chip_and_digit_fix_in_the_browser(page, upgrade_server):
     expect(chip).to_be_visible()
     chip.click()
     expect(page.locator("#portal-frame")).to_be_visible()
-    expect(page.locator("#digit-pad")).to_be_visible()
+    # Account number: sensitive, so the keypad stays hidden and the value is
+    # typed into the portal instead of being dictated.
+    assert page.locator("#digit-pad").is_hidden()
+    expect(page.locator("#prompt")).to_contain_text("Account number")
+    page.frame_locator("#portal-frame").locator("[data-field='account_no']").fill("12345678901")
+    page.locator("#sensitive-done").click()
+    expect(page.locator("#prompt")).to_contain_text("Amount")
+    page.locator("#digit-pad").wait_for(state="visible")
 
-    page.locator("#text").fill("12345678901")
+    page.locator("#text").fill("paanch hazaar")
     page.locator("#send").click()
     fix = page.locator("[data-command='edit']")
     expect(fix).to_be_visible()
     fix.click()
-    assert page.locator("#text").input_value() == "12345678901"
+    assert page.locator("#text").input_value() == "5000"
 
-    page.locator("#text").fill("45678901234")
+    page.locator("#text").fill("saat hazaar")
     page.locator("#send").click()
-    expect(page.locator("#prompt")).to_contain_text("4 5 6 7 8 9 0 1 2 3 4")
+    expect(page.locator("#prompt")).to_contain_text("₹7,000")
