@@ -150,26 +150,51 @@ def test_csp_allows_the_service_worker_and_manifest():
 
 
 def test_ui_contract_for_the_upgrades():
-    html = (ROOT / "apps/web/index.html").read_text(encoding="utf-8")
-    script = (ROOT / "apps/web/app.js").read_text(encoding="utf-8")
-    css = (ROOT / "apps/web/styles.css").read_text(encoding="utf-8")
+    index = (ROOT / "frontend/index.html").read_text(encoding="utf-8")
+    provider = (
+        ROOT / "frontend/src/features/assistant/AssistantProvider.tsx"
+    ).read_text(encoding="utf-8")
+    reducer = (ROOT / "frontend/src/app/appReducer.ts").read_text(encoding="utf-8")
+    actions_bar = (
+        ROOT / "frontend/src/features/privacy/ActionsBar.tsx"
+    ).read_text(encoding="utf-8")
+    answers = (
+        ROOT / "frontend/src/features/conversation/AnswerTools.tsx"
+    ).read_text(encoding="utf-8")
+    stepper = (
+        ROOT / "frontend/src/features/conversation/ProgressStepper.tsx"
+    ).read_text(encoding="utf-8")
+    quick = (
+        ROOT / "frontend/src/features/conversation/QuickReplies.tsx"
+    ).read_text(encoding="utf-8")
+    panel = (
+        ROOT / "frontend/src/features/assistant/AssistantPanel.tsx"
+    ).read_text(encoding="utf-8")
+    printing = (ROOT / "frontend/src/utils/print.ts").read_text(encoding="utf-8")
+    entry = (ROOT / "frontend/src/main.tsx").read_text(encoding="utf-8")
+    css = (ROOT / "frontend/src/styles/global.css").read_text(encoding="utf-8")
 
-    assert 'rel="manifest"' in html
-    for element in ('id="retry"', 'id="helper"', 'id="answer-hint"', 'id="lang-note"'):
-        assert element in html
+    assert 'rel="manifest"' in index
+    for element in ('id="retry"', 'id="helper"'):
+        assert element in actions_bar
+    assert 'id="answer-hint"' in answers
+    assert 'id="lang-note"' in stepper
     for token in (
         "switchLanguage",
         "prompt_lang",
-        "state.choices",
-        "editAnswer",
+        "editDigits",
         "fix_digits",
-        "lastText",
-        "printHelper",
         "serviceWorker",
     ):
-        assert token in script
+        source = "\n".join(
+            [provider, reducer, quick, panel, entry]
+        )
+        assert token in source
+    assert "state.choices" in quick
+    assert "lastText" in reducer
+    assert "printHelperSheet" in printing
     assert ".chips.banks" in css
-    assert "button{min-height:56px}" in css
+    assert "min-height: 56px" in css
 
 
 @pytest.fixture(scope="module")

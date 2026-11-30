@@ -38,6 +38,26 @@ curl -fsS http://localhost:8000/healthz
 
 The container serves the real app on port 8000 with `DEMO MODE` voice and works typed. The `whisper-cache` volume keeps the local model between restarts. See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for secrets, health checks and rollback, and [docs/SECURITY.md](docs/SECURITY.md) for the data-flow and threat model.
 
+## Frontend (React + TypeScript)
+
+The UI is a React application in `frontend/`. The FastAPI app serves its built output from `apps/web/`, so `python run.py` alone still serves the whole product.
+
+```bash
+cd frontend
+npm install
+npm run dev          # http://127.0.0.1:5173, proxies /v1, /i18n, /mock, /packages/voice … to :8000
+```
+
+Run `python run.py` in a second terminal for the API. To produce what the server (and Docker) serves:
+
+```bash
+cd frontend
+npm run typecheck
+npm run build        # writes apps/web/index.html, app.js, styles.css; keeps audio.js, sw.js, icons/
+```
+
+The build is a single JavaScript entry and one stylesheet because `services/api` exposes those exact paths and has no `/assets/*` catch-all. Commit the generated files in `apps/web/` — the Docker image does not run npm. See [docs/FRONTEND_MIGRATION.md](docs/FRONTEND_MIGRATION.md) for the component map, the design tokens and the loader, and [backend/README.md](backend/README.md) for the backend ownership boundary.
+
 ## Configuration
 
 Copy `.env.example` to `.env`. `.env` is server-only and is ignored by Git. Empty provider keys intentionally select demo fallbacks.
@@ -105,9 +125,12 @@ python -m compileall -q services packages tools scripts
 python -m ruff check .
 python tools/validate_registries.py
 python tools/build_extension.py
+cd frontend && npm ci && npm run typecheck && npm run build && cd ..
 pytest -q
 python tests/eval/run_eval.py --split test
 ```
+
+`pytest -q` includes the browser flows (`tests/test_frontend_react.py` and the phase suites). They need `playwright install chromium` once; the axe-core run needs `frontend/node_modules` (`npm install`).
 
 The live Wispr check is opt-in and needs a real server-side key: `python scripts/wispr_smoke.py` (prints no key and no transcript).
 

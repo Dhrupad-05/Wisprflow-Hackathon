@@ -209,7 +209,11 @@ def test_capture_path_has_no_fixed_stop_timer_or_permission_race():
     assert "microphone-timeout" not in audio
     assert "audioWorklet" in audio
     assert "context.resume()" in audio
-    script = (ROOT / "apps/web/app.js").read_text(encoding="utf-8")
+    # The React migration moved the orchestration into one hook; the same
+    # guarantees are asserted against that source instead of the old bundle.
+    script = (ROOT / "frontend/src/features/voice/useVoiceEngine.ts").read_text(
+        encoding="utf-8"
+    )
     assert "3750" not in script
     assert "HARD_MAX_MS = 30000" in script
     assert "startWebSpeech(message)" in script

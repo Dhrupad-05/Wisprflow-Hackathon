@@ -97,7 +97,7 @@ def test_s10_no_real_api_keys_in_repo_or_served_browser_code():
     dash = chr(45)
     forbidden = ["s" + "k" + dash + "ant-api", "s" + "k" + dash + "proj-", "Bearer s" + "k" + dash, "AI" + "za"]
     for path in ROOT.rglob("*"):
-        if not path.is_file() or any(part in {".venv", ".git", ".pytest_cache", ".ruff_cache", "__pycache__"} for part in path.parts):
+        if not path.is_file() or any(part in {".venv", ".git", ".pytest_cache", ".ruff_cache", "__pycache__", "node_modules"} for part in path.parts):
             continue
         if path.suffix not in {".py", ".js", ".html", ".css", ".json", ".md", ".env"}:
             continue
@@ -106,12 +106,17 @@ def test_s10_no_real_api_keys_in_repo_or_served_browser_code():
 
 
 def test_accessibility_contract_and_touch_targets_are_declared():
-    html = (ROOT / "apps/web/index.html").read_text(encoding="utf-8")
-    css = (ROOT / "apps/web/styles.css").read_text(encoding="utf-8")
-    assert 'aria-label="Start voice input"' in html
-    assert 'aria-live="polite"' in html
-    assert "button{min-height:56px}" in css
-    assert ".chip{min-height:56px}" in css
+    mic = (ROOT / "frontend/src/features/voice/MicButton.tsx").read_text(encoding="utf-8")
+    stepper = (
+        ROOT / "frontend/src/features/conversation/ProgressStepper.tsx"
+    ).read_text(encoding="utf-8")
+    css = (ROOT / "frontend/src/styles/global.css").read_text(encoding="utf-8")
+    assert 'aria-label="Start voice input"' in mic
+    assert 'aria-live="polite"' in stepper
+    # Buttons, chips and the digit keys share the 56px touch baseline.
+    assert css.count("min-height: 56px") >= 3
+    assert ".chip {" in css
+    assert "min-height: 56px" in css.split(".chip {", 1)[1].split("}", 1)[0]
 
 
 def test_fifty_concurrent_sessions_have_no_errors_and_fast_turns():

@@ -2,6 +2,10 @@
 
 ## Reports index
 
+- `frontend-migration-report.md`: React migration, redesign, Card 11 blocker,
+  Lighthouse numbers, skeleton bounding boxes and the PDF evidence.
+- `frontend-metrics.json`, `lighthouse-desktop.json`, `lighthouse-mobile.json`,
+  `sample-summary.pdf`, `after-*.png`: the raw evidence behind that report.
 - `phase-0.md` through `phase-7.md`: phase reports and gate evidence.
 - `phase-8.md`: hardening report; it records the remaining axe-core and throttled-CDP limitations.
 - `eval-test.md`, `eval-test.json`, `eval-test-confusion.csv`: held-out routing evaluation.
