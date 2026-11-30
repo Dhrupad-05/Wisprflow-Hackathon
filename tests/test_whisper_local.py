@@ -340,24 +340,35 @@ def test_client_policy_never_starts_browser_speech_after_whisper_got_empty():
 
 
 def test_ui_contract_single_banner_and_no_double_mic_session():
-    html = (ROOT / "apps/web/index.html").read_text(encoding="utf-8")
-    script = (ROOT / "apps/web/app.js").read_text(encoding="utf-8")
-    css = (ROOT / "apps/web/styles.css").read_text(encoding="utf-8")
+    banner = (ROOT / "frontend/src/features/voice/MicBanner.tsx").read_text(
+        encoding="utf-8"
+    )
+    diagnostics = (
+        ROOT / "frontend/src/features/diagnostics/DiagnosticsPanel.tsx"
+    ).read_text(encoding="utf-8")
+    script = (
+        ROOT / "frontend/src/features/voice/useVoiceEngine.ts"
+    ).read_text(encoding="utf-8")
+    css = (ROOT / "frontend/src/styles/global.css").read_text(encoding="utf-8")
 
-    assert 'id="mic-error" class="mic-banner" role="alert"' in html
-    assert 'id="mic-error-text"' in html
-    assert 'id="mic-error-dismiss"' in html
-    assert 'id="voice-diag"' in html and 'id="diag-list"' in html
+    assert 'id="mic-error"' in banner
+    assert '"mic-banner"' in banner and 'role="alert"' in banner
+    assert 'id="mic-error-text"' in banner
+    assert 'id="mic-error-dismiss"' in banner
+    assert 'id="voice-diag"' in diagnostics and 'id="diag-list"' in diagnostics
     assert ".mic-banner" in css and "border-left: 6px solid" in css
-    assert "mic-banner[data-tone=\"info\"]" in css
+    assert 'mic-banner[data-tone="info"]' in css
 
     assert "await releaseMicForRecognition()" in script
-    assert script.index("async function releaseMicForRecognition") < script.index(
-        "async function startWebSpeech"
+    assert script.index("const releaseMicForRecognition") < script.index(
+        "const startWebSpeech"
     )
-    assert "if (state.capture || state.bargeMonitor || state.recognition) return;" in script
+    assert (
+        "if (captureRef.current || monitorRef.current || recognitionRef.current) return;"
+        in script
+    )
     # The whisper-empty branch returns before any browser recognizer starts.
-    empty_branch = script.index("if (noSpeech || serverEngineReady(result, state.health))")
+    empty_branch = script.index("if (noSpeech || modules.policy.serverEngineReady(result, health))")
     assert empty_branch < script.index("await startWebSpeech(message);", empty_branch)
     for error in (
         "service-not-allowed",

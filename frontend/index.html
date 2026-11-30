@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Bolo Sahayak — voice-first help with Indian public-service forms</title>
+    <meta
+      name="description"
+      content="Bolo Sahayak is a voice-first assistant for Indian public-service forms. Speak, type or tap in English, Hindi or Bengali, follow a guided form on a demo portal, and keep OTPs, PINs and passwords in your own hands."
+    />
+    <meta name="theme-color" content="#472d30" />
+    <meta name="color-scheme" content="light" />
+    <meta name="application-name" content="Bolo Sahayak" />
+    <meta name="robots" content="index, follow" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Bolo Sahayak" />
+    <meta property="og:title" content="Bolo Sahayak — voice-first help with Indian public-service forms" />
+    <meta
+      property="og:description"
+      content="A guided, voice-first way to fill demo public-service forms in English, Hindi and Bengali. Sensitive values stay with you; nothing is submitted without your explicit yes."
+    />
+    <meta property="og:locale" content="en_IN" />
+    <meta property="og:image" content="/icons/icon-512.png" />
+    <meta property="og:image:alt" content="Bolo Sahayak app icon" />
+    <meta name="twitter:card" content="summary" />
+    <meta name="twitter:title" content="Bolo Sahayak — voice-first help with Indian public-service forms" />
+    <meta
+      name="twitter:description"
+      content="Speak, type or tap through demo public-service forms with a guided assistant that never asks for your OTP, PIN or password."
+    />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="icon" href="/icons/icon-192.png" type="image/png" sizes="192x192" />
+    <link rel="apple-touch-icon" href="/icons/icon-192.png" />
+    <style>
+      /* First paint only: the React loader replaces this immediately. */
+      html,
+      body {
+        margin: 0;
+        min-height: 100%;
+        background: #ffffff;
+      }
+    </style>
+  </head>
+  <body>
+    <!--
+      The markup inside #root is the crawlable, no-JavaScript introduction.
+      React mounts over it, so search engines and readers without JavaScript
+      still get an accurate description of the product instead of an empty div.
+    -->
+    <div id="root">
+      <!--
+        Mount marker for the companion extension, which deliberately stays out
+        of the way on the app's own page (it looks for #consent-gate before
+        injecting its bubble). React replaces it with the real gate on mount.
+      -->
+      <div id="consent-gate" hidden></div>
+      <main>
+        <h1>Bolo Sahayak</h1>
+        <p>
+          Bolo Sahayak is a voice-first assistant for Indian public-service forms. It guides you
+          through a demo bank, pension, ration-card or business-registration form in English, Hindi
+          or Bengali, and lets you speak, type or tap every answer.
+        </p>
+        <section>
+          <h2>What it does</h2>
+          <ul>
+            <li>Explains each form field in your language and reads your answer back before it is used.</li>
+            <li>Shows the same demo form in a side panel and points at the field you are filling.</li>
+            <li>Keeps OTPs, PINs, passwords, CVVs and full Aadhaar numbers out of voice: you type them yourself.</li>
+            <li>Requires an explicit yes before the demo form is submitted.</li>
+            <li>Lets you switch to private mode, hide digits on screen, and forget the session at any time.</li>
+          </ul>
+        </section>
+        <section>
+          <h2>Demo boundaries</h2>
+          <p>
+            Every portal in this project is a local mock. Bolo Sahayak does not file real
+            applications, does not log in to bank or government systems, and never authenticates on
+            your behalf. Speech recognition runs through a configured server provider, a local
+            Whisper model, or your browser's own recogniser; no audio is stored.
+          </p>
+        </section>
+      </main>
+    </div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

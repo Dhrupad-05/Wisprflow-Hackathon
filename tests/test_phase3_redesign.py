@@ -66,31 +66,51 @@ def test_turn_response_carries_field_and_progress_metadata():
 
 
 def test_redesign_contract_in_served_ui():
-    html = (ROOT / "apps/web/index.html").read_text(encoding="utf-8")
-    css = (ROOT / "apps/web/styles.css").read_text(encoding="utf-8")
-    script = (ROOT / "apps/web/app.js").read_text(encoding="utf-8")
+    """The redesign contract now lives in React components and the design system.
 
-    assert 'id="stepper"' in html
-    assert 'id="step-note"' in html
-    assert 'aria-label="Progress"' in html
-    assert 'id="digit-pad"' in html
-    assert 'id="quick-replies"' in html
-    assert 'aria-label="Start voice input"' in html
-    assert 'aria-live="polite"' in html
-    assert 'title="Demo portal"' in html
+    The browser flow above proves the behaviour; this pins the DOM ids, the
+    touch-target baseline and the accessibility hooks those flows depend on.
+    """
+    stepper = (
+        ROOT / "frontend/src/features/conversation/ProgressStepper.tsx"
+    ).read_text(encoding="utf-8")
+    answers = (
+        ROOT / "frontend/src/features/conversation/AnswerTools.tsx"
+    ).read_text(encoding="utf-8")
+    digit_pad = (
+        ROOT / "frontend/src/features/conversation/DigitPad.tsx"
+    ).read_text(encoding="utf-8")
+    quick = (
+        ROOT / "frontend/src/features/conversation/QuickReplies.tsx"
+    ).read_text(encoding="utf-8")
+    mic = (
+        ROOT / "frontend/src/features/voice/MicButton.tsx"
+    ).read_text(encoding="utf-8")
+    portal = (
+        ROOT / "frontend/src/features/portal/PortalPreview.tsx"
+    ).read_text(encoding="utf-8")
+    css = (ROOT / "frontend/src/styles/global.css").read_text(encoding="utf-8")
 
-    assert "button{min-height:56px}" in css
-    assert ".chip{min-height:56px}" in css
+    assert 'id="stepper"' in stepper
+    assert 'id="step-note"' in stepper
+    assert 'aria-label="Progress"' in stepper
+    assert "aria-current" in stepper
+    assert "progress?.step" in stepper and "progress?.total" in stepper
+    assert 'id="digit-pad"' in digit_pad
+    assert "data-digit" in digit_pad
+    assert 'id="quick-replies"' in quick
+    assert 'className="choice choice-yes"' in quick
+    assert 'id="answer-hint"' in answers
+    assert 'aria-label="Start voice input"' in mic
+    assert 'aria-live="polite"' in stepper
+    assert 'title="Demo portal"' in portal
+
+    assert "min-height: 56px" in css
+    assert ".chip {" in css and ".digit {" in css
     assert ".step.current" in css
     assert ".choice-yes" in css
-    assert ".digit" in css
     assert "prefers-reduced-motion" in css
     assert ":focus-visible" in css
-
-    assert "renderProgress" in script
-    assert "renderDigitPad" in script
-    assert "choiceButton" in script
-    assert 'aria-current' in script
 
 
 @pytest.fixture(scope="module")

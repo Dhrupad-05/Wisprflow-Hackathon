@@ -147,16 +147,26 @@ def test_endpointing_partial_does_not_arm_and_edit_is_what_sends(page, phase2_se
 
 
 def test_phase2_wiring_is_present_and_served():
-    app_js = (ROOT / "apps/web/app.js").read_text(encoding="utf-8")
-    html = (ROOT / "apps/web/index.html").read_text(encoding="utf-8")
-    css = (ROOT / "apps/web/styles.css").read_text(encoding="utf-8")
-    assert "BargeInMonitor" in app_js
-    assert "startBargeMonitor" in app_js
-    assert "adoptBargeMonitor" in app_js
-    assert "stopSpeaking" in app_js
-    assert "updatePartial" in app_js
-    assert 'id="live"' in html
-    assert 'id="barge-in"' in html
+    # The React migration keeps one voice orchestrator; assert the same wiring
+    # in that source (and in the components that render the two controls).
+    engine = (
+        ROOT / "frontend/src/features/voice/useVoiceEngine.ts"
+    ).read_text(encoding="utf-8")
+    live = (
+        ROOT / "frontend/src/features/conversation/LiveTranscript.tsx"
+    ).read_text(encoding="utf-8")
+    controls = (
+        ROOT / "frontend/src/features/privacy/PrivacyControls.tsx"
+    ).read_text(encoding="utf-8")
+    css = (ROOT / "frontend/src/styles/global.css").read_text(encoding="utf-8")
+    assert "BargeInMonitor" in engine
+    assert "startBargeMonitor" in engine
+    assert "adoptBargeMonitor" in engine
+    assert "stopSpeaking" in engine
+    assert "updatePartial" in engine
+    assert 'id="live"' in live
+    assert 'className="live-input"' in live
+    assert 'id="barge-in"' in controls
     assert ".live-input" in css
 
     response = TestClient(app).get("/packages/voice/bargein.js")

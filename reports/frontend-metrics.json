@@ -1,0 +1,66 @@
+{
+  "bundle": {
+    "app.js": 371475,
+    "styles.css": 20679,
+    "index.html": 4308
+  },
+  "skeleton": {
+    "during": {
+      "rows": {
+        "x": 788.953125,
+        "y": 703.9375,
+        "width": 482.03125,
+        "height": 235
+      },
+      "card": {
+        "x": 763.953125,
+        "y": 623.6875,
+        "width": 532.03125,
+        "height": 561.28125
+      },
+      "step": {
+        "x": 144,
+        "y": -249.25,
+        "width": 1152,
+        "height": 22.84375
+      },
+      "page": 1803
+    },
+    "after": {
+      "rows": {
+        "x": 788.953125,
+        "y": 703.9375,
+        "width": 482.03125,
+        "height": 234.609375
+      },
+      "card": {
+        "x": 763.953125,
+        "y": 623.6875,
+        "width": 532.03125,
+        "height": 560.890625
+      },
+      "step": {
+        "x": 144,
+        "y": -249.25,
+        "width": 1152,
+        "height": 22.84375
+      },
+      "page": 1803
+    },
+    "delta": {
+      "rows": 0.39,
+      "card": 0.39,
+      "step": 0.0,
+      "page": 0
+    }
+  },
+  "pdf": {
+    "bytes": 96523,
+    "sha256": "726b18fe5410dc83232b9f258a9e13afb578467118ef3c8bb83ece633bee6ffa",
+    "header": "%PDF-1.4",
+    "embedded_image": true,
+    "jpeg": true,
+    "eof": true,
+    "card_text": "Application review\n\nWhat the assistant will hand back to you\n\nDEMO\nService\ndeposit\nDemo portal\nSBI-style Deposit (DEMO)\nAccount number\nTyped by you\nAmount\nConfirmed\nOTP\nTyped by you\nProgress\n3 / 4\n\nWaiting for your explicit yes\n\nDownload PDF summary\n\nSensitive values are never printed. Account numbers, OTPs, PINs, passwords and Aadhaar stay out of this summary and the PDF.\n\nPDF downloaded."
+  }
+}

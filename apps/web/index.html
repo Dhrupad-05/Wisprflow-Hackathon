@@ -1,151 +1,88 @@
 <!doctype html>
 <html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="color-scheme" content="light dark">
-  <meta name="theme-color" content="#1e3a8a">
-  <title>Bolo Sahayak</title>
-  <link rel="stylesheet" href="/styles.css">
-  <link rel="manifest" href="/manifest.webmanifest">
-</head>
-<body>
-  <div id="consent-gate" class="overlay">
-    <div class="consent-shell">
-      <aside class="consent-aside" aria-hidden="true">
-        <span class="brand-mark">बो</span>
-        <h2>Bolo Sahayak</h2>
-        <p class="tagline" id="consent-tagline">Voice-first help with government forms.</p>
-        <ul class="consent-points">
-          <li><span class="point-icon">🎙️</span><span id="consent-point-1">Speak, type or tap — your choice.</span></li>
-          <li><span class="point-icon">🔒</span><span id="consent-point-2">OTP, PIN and passwords are only ever typed by you.</span></li>
-          <li><span class="point-icon">✅</span><span id="consent-point-3">Nothing is submitted without your explicit yes.</span></li>
-        </ul>
-      </aside>
-      <section class="consent-card" role="dialog" aria-modal="true" aria-labelledby="consent-title">
-        <span class="eyebrow">BOLO SAHAYAK</span>
-        <h1 id="consent-title">Bolo Sahayak</h1>
-        <p id="consent-text" class="wrap-text">This demo may send your speech to the configured speech provider.</p>
-        <details class="consent-more">
-          <summary>How voice is handled</summary>
-          <p class="wrap-text">Speech is transcribed by the configured provider (Wispr Flow or xAI). No audio is stored on this device or server. OTP, PIN, password, CVV and full Aadhaar are typed by you and are never captured by voice, auto-filled, or logged.</p>
-        </details>
-        <label class="field-label" for="consent-lang">Language
-          <select id="consent-lang"><option value="en">English</option><option value="hi">हिन्दी</option><option value="bn">বাংলা</option></select>
-        </label>
-        <button id="consent-yes" class="primary block">Continue</button>
-        <p class="consent-note">Mock portals only · Voice never authenticates · No audio is stored</p>
-      </section>
-    </div>
-  </div>
-
-  <main id="app" hidden>
-    <header class="topbar">
-      <div class="brand">
-        <span class="brand-mark" aria-hidden="true">बो</span>
-        <div>
-          <span class="eyebrow">BOLO SAHAYAK</span>
-          <h1>Bolo Sahayak</h1>
-          <p class="tagline" id="tagline">Voice-first help with government forms.</p>
-        </div>
-      </div>
-      <div class="top-actions">
-        <span id="health-chip" class="health-chip" hidden>DEMO MODE</span>
-        <label class="field-label" for="lang">Language
-          <select id="lang"><option value="en">English</option><option value="hi">हिन्दी</option><option value="bn">বাংলা</option></select>
-        </label>
-      </div>
-    </header>
-
-    <nav class="stepper-wrap" aria-label="Progress">
-      <ol id="stepper" class="stepper"></ol>
-      <p id="step-note" class="step-note" aria-live="polite"></p>
-      <p id="lang-note" class="step-note" role="status"></p>
-    </nav>
-
-    <section id="notice-card" class="notice" aria-label="Privacy notice">
-      <button id="notice-toggle" type="button" class="notice-toggle" aria-expanded="true" aria-controls="notice">Privacy and consent</button>
-      <p id="notice" class="notice-text wrap-text"></p>
-    </section>
-
-    <div class="layout">
-      <section class="assistant-panel" aria-label="Assistant">
-        <div id="privacy-card" class="privacy-card" hidden><strong id="privacy-text"></strong><div id="privacy-chips" class="chips"></div></div>
-
-        <div class="controls">
-          <label class="toggle"><input type="checkbox" id="private"> <span id="private-label">Private mode</span></label>
-          <label class="toggle"><input type="checkbox" id="slow"> <span id="slow-label">Slow speaker</span></label>
-          <label class="toggle"><input type="checkbox" id="barge-in" checked> <span id="barge-label">Interrupt me</span></label>
-        </div>
-
-        <div class="hero">
-          <button id="mic" class="mic mic-idle" aria-label="Start voice input" aria-pressed="false">
-            <span class="mic-icon" aria-hidden="true">🎙️</span>
-            <span id="mic-label">Tap to speak</span>
-          </button>
-          <div id="meter" class="meter" role="meter" aria-label="Microphone level" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
-            <div id="level-bar" class="meter-bar"></div>
-          </div>
-          <p id="status" class="status" aria-live="polite"></p>
-          <p id="mic-detail" class="mic-detail" hidden></p>
-          <div class="mic-tools">
-            <span id="engine-badge" class="engine" data-engine="demo">Demo</span>
-            <label class="sr-only" for="mic-device">Microphone</label>
-            <select id="mic-device" class="device-select" aria-label="Microphone"></select>
-            <button id="mic-test" type="button" class="secondary small">Mic test</button>
-          </div>
-          <p id="mic-test-state" class="mic-note" hidden></p>
-          <div id="mic-error" class="mic-banner" role="alert" hidden>
-            <span id="mic-error-text"></span>
-            <button id="mic-error-dismiss" type="button" class="banner-dismiss" aria-label="Dismiss message">×</button>
-          </div>
-        </div>
-
-        <section class="conversation" aria-label="Conversation">
-          <div class="heard assistant">
-            <span class="prompt-avatar" aria-hidden="true">बो</span>
-            <div><span id="assistant-label">Assistant</span><strong id="prompt"></strong></div>
-          </div>
-          <div class="heard user"><span id="heard-label">What I heard</span><strong id="heard">—</strong></div>
-          <div id="summary" class="summary" hidden></div>
-          <div id="voice-note" class="voice-note" hidden></div>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Bolo Sahayak — voice-first help with Indian public-service forms</title>
+    <meta
+      name="description"
+      content="Bolo Sahayak is a voice-first assistant for Indian public-service forms. Speak, type or tap in English, Hindi or Bengali, follow a guided form on a demo portal, and keep OTPs, PINs and passwords in your own hands."
+    />
+    <meta name="theme-color" content="#472d30" />
+    <meta name="color-scheme" content="light" />
+    <meta name="application-name" content="Bolo Sahayak" />
+    <meta name="robots" content="index, follow" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Bolo Sahayak" />
+    <meta property="og:title" content="Bolo Sahayak — voice-first help with Indian public-service forms" />
+    <meta
+      property="og:description"
+      content="A guided, voice-first way to fill demo public-service forms in English, Hindi and Bengali. Sensitive values stay with you; nothing is submitted without your explicit yes."
+    />
+    <meta property="og:locale" content="en_IN" />
+    <meta property="og:image" content="/icons/icon-512.png" />
+    <meta property="og:image:alt" content="Bolo Sahayak app icon" />
+    <meta name="twitter:card" content="summary" />
+    <meta name="twitter:title" content="Bolo Sahayak — voice-first help with Indian public-service forms" />
+    <meta
+      name="twitter:description"
+      content="Speak, type or tap through demo public-service forms with a guided assistant that never asks for your OTP, PIN or password."
+    />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="icon" href="/icons/icon-192.png" type="image/png" sizes="192x192" />
+    <link rel="apple-touch-icon" href="/icons/icon-192.png" />
+    <style>
+      /* First paint only: the React loader replaces this immediately. */
+      html,
+      body {
+        margin: 0;
+        min-height: 100%;
+        background: #ffffff;
+      }
+    </style>
+    <script type="module" crossorigin src="/app.js"></script>
+    <link rel="stylesheet" crossorigin href="/styles.css">
+  </head>
+  <body>
+    <!--
+      The markup inside #root is the crawlable, no-JavaScript introduction.
+      React mounts over it, so search engines and readers without JavaScript
+      still get an accurate description of the product instead of an empty div.
+    -->
+    <div id="root">
+      <!--
+        Mount marker for the companion extension, which deliberately stays out
+        of the way on the app's own page (it looks for #consent-gate before
+        injecting its bubble). React replaces it with the real gate on mount.
+      -->
+      <div id="consent-gate" hidden></div>
+      <main>
+        <h1>Bolo Sahayak</h1>
+        <p>
+          Bolo Sahayak is a voice-first assistant for Indian public-service forms. It guides you
+          through a demo bank, pension, ration-card or business-registration form in English, Hindi
+          or Bengali, and lets you speak, type or tap every answer.
+        </p>
+        <section>
+          <h2>What it does</h2>
+          <ul>
+            <li>Explains each form field in your language and reads your answer back before it is used.</li>
+            <li>Shows the same demo form in a side panel and points at the field you are filling.</li>
+            <li>Keeps OTPs, PINs, passwords, CVVs and full Aadhaar numbers out of voice: you type them yourself.</li>
+            <li>Requires an explicit yes before the demo form is submitted.</li>
+            <li>Lets you switch to private mode, hide digits on screen, and forget the session at any time.</li>
+          </ul>
         </section>
-
-        <div id="live-wrap" class="live-wrap" hidden>
-          <label class="live-label" for="live" id="live-label">Live transcript — edit before it sends</label>
-          <textarea id="live" class="live-input" rows="2" spellcheck="false" autocomplete="off" placeholder="Your words appear here…"></textarea>
-          <p class="live-hint" id="live-hint">You can fix words while speaking. Press Enter to send.</p>
-        </div>
-
-        <section class="answer-tools" aria-label="Answers">
-          <p id="answer-hint" class="step-note" hidden></p>
-          <div id="digit-pad" class="digit-pad" aria-label="Digit keypad" hidden></div>
-          <div id="quick-replies" class="chips"></div>
+        <section>
+          <h2>Demo boundaries</h2>
+          <p>
+            Every portal in this project is a local mock. Bolo Sahayak does not file real
+            applications, does not log in to bank or government systems, and never authenticates on
+            your behalf. Speech recognition runs through a configured server provider, a local
+            Whisper model, or your browser's own recogniser; no audio is stored.
+          </p>
         </section>
-
-        <form id="turn-form"><input id="text" autocomplete="off" placeholder="Type your answer" aria-label="Your response"><button id="send" class="primary">Send</button></form>
-        <button id="open-site" class="primary block" type="button" hidden>Open site</button>
-        <div class="actions"><button id="retry" class="secondary" type="button" hidden>Try again</button><button id="helper" class="secondary" type="button">Helper sheet</button><button id="wipe" class="secondary">Forget everything</button><button id="print" class="secondary">Print masked log</button></div>
-        <button id="sensitive-done" class="done-button" hidden>I’m done</button>
-
-        <details id="voice-diag" class="diag">
-          <summary id="diag-title">Voice diagnostics</summary>
-          <dl id="diag-list" class="diag-list"></dl>
-          <button id="diag-copy" type="button" class="secondary small">Copy diagnostics</button>
-        </details>
-      </section>
-
-      <section class="portal-panel" aria-label="Portal">
-        <div class="portal-head">
-          <h2 id="portal-title">Demo portal</h2>
-          <span class="portal-badge">DEMO</span>
-        </div>
-        <p id="portal-empty">Your selected demo form will appear here.</p>
-        <iframe id="portal-frame" title="Demo portal" hidden></iframe>
-      </section>
+      </main>
     </div>
-    <p class="fine">Mock portals only · Voice never authenticates · No audio is stored</p>
-  </main>
-  <script type="module" src="/app.js"></script>
-</body>
+  </body>
 </html>
